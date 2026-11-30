@@ -203,9 +203,25 @@ Route::middleware('auth')->group(function () {
                 ->name('clients.onboarding.update');
             Route::post('clients/{client}/bootstrap-entra', [ClientController::class, 'bootstrapEntra'])
                 ->name('clients.bootstrap-entra');
+            Route::get('gdap', [\App\Http\Controllers\Admin\GdapController::class, 'index'])
+                ->name('gdap.index');
+            Route::post('gdap/refresh', [\App\Http\Controllers\Admin\GdapController::class, 'refreshAll'])
+                ->middleware('throttle:6,1')
+                ->name('gdap.refresh');
+            Route::get('clients/{client}/gdap', [\App\Http\Controllers\Admin\GdapController::class, 'show'])
+                ->name('clients.gdap.show');
             Route::post('clients/{client}/gdap', [ClientController::class, 'refreshGdap'])
                 ->middleware('throttle:6,1')
                 ->name('clients.gdap.refresh');
+            Route::post('clients/{client}/gdap/create', [\App\Http\Controllers\Admin\GdapController::class, 'create'])
+                ->middleware('throttle:6,1')
+                ->name('clients.gdap.create');
+            Route::post('clients/{client}/gdap/{relationship}/assign-groups', [\App\Http\Controllers\Admin\GdapController::class, 'assignGroups'])
+                ->middleware('throttle:10,1')
+                ->name('clients.gdap.assign-groups');
+            Route::post('clients/{client}/gdap/{relationship}/email-approval', [\App\Http\Controllers\Admin\GdapController::class, 'emailApproval'])
+                ->middleware('throttle:6,1')
+                ->name('clients.gdap.email-approval');
             Route::post('clients/{client}/apply-scim', [ClientController::class, 'applyScim'])
                 ->middleware('throttle:10,1')
                 ->name('clients.apply-scim');

@@ -15,9 +15,12 @@ class GdapSnapshotPresenter
      * @var array<string, string>
      */
     public const STATUS_LABELS = [
-        'ready' => 'Active',
+        'ready' => 'Healthy',
+        'expiring_amber' => 'Expiring (<60d)',
+        'expiring_red' => 'Expiring (<14d)',
         'expiring' => 'Expiring',
-        'approval_pending' => 'Awaiting approval',
+        'expired' => 'Expired',
+        'approval_pending' => 'Pending approval',
         'unassigned' => 'No security group',
         'incomplete' => 'Missing roles',
         'missing' => 'No relationship',
@@ -38,12 +41,17 @@ class GdapSnapshotPresenter
                 'configured' => false,
                 'status' => 'off',
                 'status_label' => 'Off',
+                'flags' => [],
                 'blocks_connect' => false,
                 'summary' => '',
                 'approval_url' => null,
                 'checked_at' => null,
                 'end_label' => null,
+                'days_until_expiry' => null,
+                'expiry_severity' => null,
+                'is_standard_role_set' => false,
                 'customer_tenant_id' => null,
+                'missing_roles' => [],
             ];
         }
 
@@ -51,21 +59,24 @@ class GdapSnapshotPresenter
         $snap = is_array($client->gdap_snapshot) ? $client->gdap_snapshot : null;
 
         if ($snap === null) {
-            $canTarget = filled($client->entra_tenant_id) || filled($client->primary_domain);
-
             return [
                 'enabled' => true,
                 'configured' => $configured,
                 'status' => $configured ? 'unchecked' : 'error',
                 'status_label' => $configured ? 'Not checked' : 'Not configured',
-                'blocks_connect' => $configured && $canTarget,
+                'flags' => [$configured ? 'unchecked' : 'error'],
+                'blocks_connect' => false,
                 'summary' => $configured
-                    ? 'GDAP has not been checked yet. Use Check GDAP now before Connect Microsoft.'
-                    : 'GDAP is on but the partner app is not configured. Set GDAP_PARTNER_TENANT_ID and the app id and secret. Connect Microsoft is not gated.',
+                    ? 'GDAP has not been checked yet. Use Refresh GDAP to pull relationships.'
+                    : 'GDAP is on but the partner app is not configured. Set GDAP_PARTNER_TENANT_ID, GDAP_CLIENT_ID, and certificate paths (or client secret).',
                 'approval_url' => null,
                 'checked_at' => null,
                 'end_label' => null,
+                'days_until_expiry' => null,
+                'expiry_severity' => null,
+                'is_standard_role_set' => false,
                 'customer_tenant_id' => filled($client->entra_tenant_id) ? (string) $client->entra_tenant_id : null,
+                'missing_roles' => [],
             ];
         }
 
@@ -76,11 +87,15 @@ class GdapSnapshotPresenter
             'configured' => $configured,
             'status' => $status,
             'status_label' => self::STATUS_LABELS[$status] ?? $status,
-            'blocks_connect' => (bool) ($snap['blocks_connect'] ?? false),
+            'flags' => array_values($snap['flags'] ?? []),
+            'blocks_connect' => false,
             'summary' => (string) ($snap['summary'] ?? ''),
             'approval_url' => $this->approvalUrl($snap['approval_url'] ?? null),
             'checked_at' => $snap['checked_at'] ?? null,
             'end_label' => $this->endLabel($snap['end_at'] ?? null),
+            'days_until_expiry' => $snap['days_until_expiry'] ?? null,
+            'expiry_severity' => $snap['expiry_severity'] ?? null,
+            'is_standard_role_set' => (bool) ($snap['is_standard_role_set'] ?? false),
             'customer_tenant_id' => $snap['customer_tenant_id'] ?? null,
             'missing_roles' => $snap['missing_roles'] ?? [],
         ];
@@ -89,8 +104,8 @@ class GdapSnapshotPresenter
     /**
      * Clients-list mark. Reads the stored snapshot only.
      *
-     * done = the relationship is active. missing = it is not set up yet.
-     * unknown = the check cannot say either way.
+     * done = relationship is active and healthy/expiring. missing = not usable.
+     * unknown = check cannot say either way.
      *
      * @return array{mark: string, title: string}
      */
@@ -100,8 +115,8 @@ class GdapSnapshotPresenter
         $status = (string) $view['status'];
 
         $mark = match ($status) {
-            'ready', 'expiring' => 'done',
-            'missing', 'approval_pending', 'unassigned', 'incomplete' => 'missing',
+            'ready', 'expiring', 'expiring_amber', 'expiring_red' => 'done',
+            'expired', 'missing', 'approval_pending', 'unassigned', 'incomplete' => 'missing',
             default => 'unknown',
         };
 
@@ -142,7 +157,7 @@ class GdapSnapshotPresenter
             return [
                 'enabled' => true,
                 'configured' => false,
-                'headline' => 'GDAP is on but the partner app is not configured. Set GDAP_PARTNER_TENANT_ID and the app id and secret.',
+                'headline' => 'GDAP is on but the partner app is not configured. Set GDAP_PARTNER_TENANT_ID, GDAP_CLIENT_ID, and certificate paths (or client secret).',
                 'counts' => [],
                 'problems' => [],
                 'problem_count' => 0,
@@ -176,17 +191,20 @@ class GdapSnapshotPresenter
 
         $rank = [
             'error' => 0,
-            'missing' => 1,
-            'incomplete' => 2,
+            'expired' => 1,
+            'missing' => 2,
             'unassigned' => 3,
-            'approval_pending' => 4,
-            'expiring' => 5,
-            'needs_tenant' => 6,
-            'unchecked' => 7,
+            'incomplete' => 4,
+            'expiring_red' => 5,
+            'approval_pending' => 6,
+            'expiring_amber' => 7,
+            'expiring' => 7,
+            'needs_tenant' => 8,
+            'unchecked' => 9,
         ];
         usort($problems, function (array $a, array $b) use ($rank): int {
-            $ra = $rank[$a['status']] ?? 9;
-            $rb = $rank[$b['status']] ?? 9;
+            $ra = $rank[$a['status']] ?? 10;
+            $rb = $rank[$b['status']] ?? 10;
 
             return $ra <=> $rb ?: strcasecmp($a['client_name'], $b['client_name']);
         });
@@ -194,11 +212,13 @@ class GdapSnapshotPresenter
         $problemCount = count($problems);
         $parts = [];
         foreach ([
-            'approval_pending' => 'awaiting approval',
+            'expired' => 'expired',
+            'expiring_red' => 'expiring (<14d)',
+            'expiring_amber' => 'expiring (<60d)',
+            'approval_pending' => 'pending approval',
             'unassigned' => 'with no security group',
             'incomplete' => 'missing roles',
             'missing' => 'with no relationship',
-            'expiring' => 'expiring',
             'unchecked' => 'not checked',
             'needs_tenant' => 'with no tenant id',
             'error' => 'check failed',

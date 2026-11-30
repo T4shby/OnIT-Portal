@@ -145,4 +145,14 @@ class Client extends Model
     {
         return $this->hasMany(ClientMetricDailySnapshot::class);
     }
+
+    public function gdapRelationships(): HasMany
+    {
+        return $this->hasMany(GdapRelationship::class)->orderByDesc('end_at_graph');
+    }
+
+    public function gdapAuditLogs(): HasMany
+    {
+        return $this->hasMany(GdapAuditLog::class)->orderByDesc('created_at');
+    }
 }

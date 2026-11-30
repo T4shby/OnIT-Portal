@@ -37,6 +37,17 @@ class AuthServiceProvider extends ServiceProvider
             return $user->role === \App\Enums\UserRole::SuperAdmin;
         });
 
+        // GDAP read-only visibility: internal On IT staff only (never client users).
+        Gate::define('view-gdap', function (User $user) {
+            return $user->role->isAdmin();
+        });
+
+        // GDAP write actions (create/renew relationships, assign security groups, email approval links):
+        // dedicated permission restricted to SuperAdmin.
+        Gate::define('manage-gdap', function (User $user) {
+            return $user->role === \App\Enums\UserRole::SuperAdmin;
+        });
+
         Gate::define('view-client-admin-dashboard', function (User $user) {
             return $user->canViewClientAdminDashboard() && filled($user->client_id);
         });

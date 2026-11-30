@@ -70,10 +70,15 @@ Schedule::command('portal:recheck-client-domain-dns')
     ->dailyAt('04:10')
     ->withoutOverlapping(120);
 
-// Partner-tenant GDAP audit. The command no-ops while GDAP_ENABLED is false.
+// Partner-tenant GDAP read-only sync. The command no-ops while GDAP_ENABLED is false.
 Schedule::command('portal:audit-gdap')
     ->dailyAt('04:40')
     ->withoutOverlapping(120);
+
+// Poll pending GDAP approval requests and auto-assign standard groups once active.
+Schedule::command('portal:poll-gdap-approvals')
+    ->everyThreeHours()
+    ->withoutOverlapping(30);
 
 // Optional Teams/email when Integration Health stays warning/critical.
 Schedule::command('portal:notify-integration-health')

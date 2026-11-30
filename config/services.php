@@ -142,17 +142,24 @@ return [
         'web_max_execution_seconds' => max(60, (int) env('ENTRA_SYNC_WEB_MAX_EXECUTION_SECONDS', 300)),
     ],
 
-    // Partner-tenant GDAP audit. Off until the On IT tenant app is consented.
+    // Partner-tenant GDAP management. Off until the On IT tenant app is consented.
     // See Brain/Gdap.md. Tokens are taken in GDAP_PARTNER_TENANT_ID, not the customer.
     'gdap' => [
         'enabled' => filter_var(env('GDAP_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
         'partner_tenant_id' => env('GDAP_PARTNER_TENANT_ID'),
         'client_id' => env('GDAP_CLIENT_ID'),
+        // Preferred: X.509 certificate credentials (PEM files outside the webroot).
+        'cert_path' => env('GDAP_CERT_PATH'),
+        'private_key_path' => env('GDAP_PRIVATE_KEY_PATH'),
+        'private_key_passphrase' => env('GDAP_PRIVATE_KEY_PASSPHRASE'),
+        // Temporary fallback while migrating Azure app registration from secret to cert.
         'client_secret' => env('GDAP_CLIENT_SECRET'),
-        'technician_group_id' => env('GDAP_TECHNICIAN_GROUP_ID'),
-        'duration' => 'P730D',
-        'auto_extend_duration' => 'P180D',
-        'expiring_within_days' => 30,
+        'technician_group_id' => env('GDAP_TECHNICIAN_GROUP_ID', '8c823fa5-37c0-41a6-b488-b83f6b3c568f'),
+        'duration' => env('GDAP_DURATION', 'P730D'),
+        'auto_extend_duration' => env('GDAP_AUTO_EXTEND_DURATION', 'P180D'),
+        'expiring_within_days' => 60,
+        'expiring_red_days' => 14,
+        'pending_expiry_days' => 90,
     ],
 
     'm365_insights' => [

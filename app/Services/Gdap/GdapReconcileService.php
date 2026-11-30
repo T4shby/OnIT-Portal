@@ -3,22 +3,29 @@
 namespace App\Services\Gdap;
 
 use App\Models\Client;
-use App\Services\ActivityLogService;
+use App\Models\GdapAuditLog;
+use App\Models\GdapRelationship;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Reads partner-tenant GDAP, then creates, locks, assigns, or extends so each
- * active portal client ends on the standing role set.
+ * Read-only partner-tenant GDAP sync.
+ *
+ * Fetches all delegatedAdminRelationships and their accessAssignments from the
+ * On IT partner tenant, persists every relationship to gdap_relationships,
+ * records status transitions in gdap_audit_logs, and updates clients.gdap_snapshot.
+ *
+ * Never creates relationships, locks requests, or mutates access assignments
+ * automatically; write actions are triggered explicitly by authorized staff
+ * (or by PollPendingGdapApprovalsJob once a customer approves a portal request).
  */
 class GdapReconcileService
 {
     public function __construct(
         private GdapGraphClient $graph,
         private GdapRelationshipAssessor $assessor,
-        private ActivityLogService $activityLog,
     ) {}
 
     /**
@@ -31,7 +38,7 @@ class GdapReconcileService
         }
 
         if (! Schema::hasColumn('clients', 'gdap_snapshot')) {
-            Log::warning('GDAP audit skipped: clients.gdap_snapshot is missing. Run migrations.');
+            Log::warning('GDAP sync skipped: clients.gdap_snapshot is missing. Run migrations.');
 
             return ['checked' => 0, 'failed' => 0];
         }
@@ -49,7 +56,7 @@ class GdapReconcileService
         if (! $this->graph->isConfigured()) {
             $failed = 0;
             foreach ($clients as $client) {
-                $this->persist($client, $this->notConfiguredSnapshot($client), null);
+                $this->persistSnapshot($client, $this->notConfiguredSnapshot($client));
                 $failed++;
             }
 
@@ -62,36 +69,38 @@ class GdapReconcileService
             $message = $this->safeMessage($e);
             Log::warning('GDAP relationship list failed', ['error' => $message]);
             foreach ($clients as $client) {
-                $this->persist($client, [
+                $this->persistSnapshot($client, [
                     'status' => 'error',
+                    'flags' => ['error'],
                     'summary' => 'Could not list GDAP relationships. '.$message,
                     'error' => $message,
-                ], $client->gdap_snapshot);
+                ]);
             }
 
             return ['checked' => $clients->count(), 'failed' => $clients->count()];
         }
 
-        $assignments = [];
+        $assignmentCache = [];
         $checked = 0;
         $failed = 0;
 
         foreach ($clients as $client) {
             $checked++;
             try {
-                $this->reconcileClient($client, $relationships, $assignments);
+                $this->syncClient($client, $relationships, $assignmentCache);
             } catch (\Throwable $e) {
                 $failed++;
                 $message = $this->safeMessage($e);
-                Log::warning('GDAP reconcile failed', [
+                Log::warning('GDAP sync failed for client', [
                     'client_id' => $client->id,
                     'error' => $message,
                 ]);
-                $this->persist($client, [
+                $this->persistSnapshot($client, [
                     'status' => 'error',
+                    'flags' => ['error'],
                     'summary' => 'GDAP check failed. '.$message,
                     'error' => $message,
-                ], $client->gdap_snapshot);
+                ]);
             }
         }
 
@@ -102,7 +111,7 @@ class GdapReconcileService
      * @param  list<array<string, mixed>>  $relationships
      * @param  array<string, list<array<string, mixed>>>  $assignmentCache
      */
-    private function reconcileClient(Client $client, array &$relationships, array &$assignmentCache): void
+    private function syncClient(Client $client, array $relationships, array &$assignmentCache): void
     {
         $lock = Cache::lock('gdap-client-'.$client->id, 90);
         if (! $lock->get()) {
@@ -112,212 +121,137 @@ class GdapReconcileService
         try {
             $tenantId = $this->tenantIdFor($client);
             if ($tenantId === null) {
-                $this->persist($client, [
+                $this->persistSnapshot($client, [
                     'status' => 'needs_tenant',
+                    'flags' => ['needs_tenant'],
                     'blocks_connect' => false,
-                    'summary' => 'No Entra tenant id, and the main domain is not a Microsoft tenant. Paste the tenant id on the left, then Check GDAP now.',
-                ], null);
+                    'summary' => 'No Entra tenant id, and the main domain is not a Microsoft tenant. Paste the tenant id on Edit Client, then Refresh GDAP.',
+                ]);
 
                 return;
             }
 
             $mine = array_values(array_filter(
                 $relationships,
-                fn (array $rel): bool => ($rel['customer_tenant_id'] ?? '') === $tenantId,
+                static fn (array $rel): bool => ($rel['customer_tenant_id'] ?? '') === $tenantId,
             ));
 
             foreach ($mine as $rel) {
-                if (strtolower((string) ($rel['status'] ?? '')) !== 'active') {
+                $relId = (string) ($rel['id'] ?? '');
+                if ($relId === '') {
                     continue;
                 }
-                if (! array_key_exists($rel['id'], $assignmentCache)) {
-                    $assignmentCache[$rel['id']] = $this->graph->listAccessAssignments($rel['id']);
+                // Fetch access assignments for active relationships (and expiring/expired so staff see what was assigned).
+                $rawStatus = strtolower((string) ($rel['status'] ?? ''));
+                if (! in_array($rawStatus, ['active', 'expiring', 'expired'], true)) {
+                    $assignmentCache[$relId] = [];
+                    continue;
+                }
+                if (! array_key_exists($relId, $assignmentCache)) {
+                    $rows = $this->graph->listAccessAssignments($relId);
+                    foreach ($rows as &$row) {
+                        $gid = (string) ($row['group_id'] ?? '');
+                        if ($gid !== '' && ($row['group_name'] ?? '') === '') {
+                            $row['group_name'] = $this->graph->resolveGroupDisplayName($gid);
+                        }
+                    }
+                    unset($row);
+                    $assignmentCache[$relId] = $rows;
                 }
             }
 
-            $groupId = $this->technicianGroupId();
-            $plan = $this->assessor->assess(
+            $this->persistRelationships($client, $tenantId, $mine, $assignmentCache);
+
+            $assessment = $this->assessor->assessTenant(
                 $mine,
                 $assignmentCache,
-                $groupId,
+                GdapRoleSet::primaryGroupId(),
                 GdapRoleSet::ids(),
                 now(),
-                (int) config('services.gdap.expiring_within_days', 30),
             );
+            $assessment['customer_tenant_id'] = $tenantId;
 
-            $plan['customer_tenant_id'] = $tenantId;
-            $actionTaken = null;
-
-            if ($plan['action'] === 'lock' && filled($plan['relationship_id'])) {
-                $this->graph->lockForApproval((string) $plan['relationship_id']);
-                $plan['status'] = 'approval_pending';
-                $plan['approval_url'] = $this->graph->approvalUrl((string) $plan['relationship_id']);
-                $plan['summary'] = 'Waiting for a Global Admin in the customer tenant to approve GDAP. The portal cannot approve its own request.';
-                $plan['blocks_connect'] = true;
-                $actionTaken = 'locked';
-            }
-
-            if ($plan['action'] === 'create') {
-                $created = $this->createRequest($client, $tenantId, $mine);
-                if (! filled($created['id'] ?? null)) {
-                    throw new GdapGraphException('GDAP create returned no relationship id.');
-                }
-                $this->graph->lockForApproval($created['id']);
-                $created['status'] = 'approvalPending';
-                $created['customer_tenant_id'] = $tenantId;
-                $relationships[] = $created;
-                $plan['relationship_id'] = $created['id'];
-                $plan['display_name'] = $created['display_name'];
-                $plan['relationship_status'] = 'approvalPending';
-                $plan['status'] = 'approval_pending';
-                $plan['approval_url'] = $this->graph->approvalUrl($created['id']);
-                $plan['blocks_connect'] = true;
-                $plan['summary'] = 'Waiting for a Global Admin in the customer tenant to approve GDAP. The portal cannot approve its own request.';
-                $actionTaken = 'created';
-            }
-
-            if ($plan['action'] === 'assign' && filled($plan['relationship_id'])) {
-                $assignment = $this->graph->createAccessAssignment(
-                    (string) $plan['relationship_id'],
-                    $this->technicianGroupId(),
-                    $this->rolesToAssign($plan),
-                );
-                $this->applyAssignmentResult($plan, $assignment);
-                $actionTaken = 'assigned';
-            }
-
-            if ($plan['action'] === 'update_assignment' && filled($plan['relationship_id']) && filled($plan['assignment_id'])) {
-                $this->graph->updateAccessAssignment(
-                    (string) $plan['relationship_id'],
-                    (string) $plan['assignment_id'],
-                    $this->rolesToAssign($plan),
-                    $plan['assignment_etag'] ?? null,
-                );
-                $plan['status'] = 'unassigned';
-                $plan['blocks_connect'] = true;
-                $plan['access_assigned'] = false;
-                $plan['summary'] = 'The technician group assignment was updated. Connect stays blocked until Microsoft marks it active.';
-                $actionTaken = 'assignment_updated';
-            }
-
-            if ($plan['action'] === 'auto_extend' && filled($plan['relationship_id'])) {
-                try {
-                    $this->graph->enableAutoExtend((string) $plan['relationship_id'], $plan['etag'] ?? null);
-                    $plan['auto_extend'] = true;
-                    $plan['status'] = 'ready';
-                    $plan['blocks_connect'] = false;
-                    $plan['summary'] = 'GDAP is active and auto-extend is on. It adds 180 days when the end date is reached.';
-                    $actionTaken = $actionTaken ?? 'auto_extended';
-                } catch (GdapGraphException $e) {
-                    $plan['summary'] .= ' Auto-extend was refused: '.$e->getMessage();
-                    $plan['error'] = $e->getMessage();
-                }
-            }
-
-            $this->persist($client, $plan, null);
-
-            if ($actionTaken !== null) {
-                $this->activityLog->log('client.gdap_'.$actionTaken, $client, [
-                    'relationship_id' => $plan['relationship_id'],
-                    'status' => $plan['status'],
-                ], $client->id);
-            }
+            $this->persistSnapshot($client, $assessment);
         } finally {
             $lock->release();
         }
     }
 
-    private function technicianGroupId(): string
-    {
-        return strtolower(trim((string) config('services.gdap.technician_group_id'), " \t\n\r\0\x0B{}"));
-    }
-
     /**
-     * @param  list<array<string, mixed>>  $existing
-     * @return array<string, mixed>
-     */
-    private function createRequest(Client $client, string $tenantId, array $existing): array
-    {
-        $name = $this->displayName($client, $existing);
-
-        try {
-            return $this->graph->createRelationship($name, $tenantId, $client->name, GdapRoleSet::ids());
-        } catch (GdapGraphException $e) {
-            if (! in_array($e->statusCode, [400, 409], true)) {
-                throw $e;
-            }
-
-            return $this->graph->createRelationship(
-                mb_substr($name.'-'.now()->format('His'), 0, 50),
-                $tenantId,
-                $client->name,
-                GdapRoleSet::ids(),
-            );
-        }
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $existing
-     */
-    private function displayName(Client $client, array $existing): string
-    {
-        $base = 'On IT '.$client->id.' '.now()->format('ymd');
-        $taken = array_map(
-            fn (array $rel): string => strtolower((string) ($rel['display_name'] ?? '')),
-            $existing,
-        );
-        $name = $base;
-        $n = 2;
-        while (in_array(strtolower($name), $taken, true) && $n < 10) {
-            $name = $base.'-'.$n;
-            $n++;
-        }
-
-        return mb_substr($name, 0, 50);
-    }
-
-    /**
-     * Assign the standing roles that this relationship actually contains.
+     * Upsert every relationship for this client and log any status transitions.
      *
-     * @param  array<string, mixed>  $plan
-     * @return list<string>
+     * @param  list<array<string, mixed>>  $mine
+     * @param  array<string, list<array<string, mixed>>>  $assignmentCache
      */
-    private function rolesToAssign(array $plan): array
+    private function persistRelationships(Client $client, string $tenantId, array $mine, array $assignmentCache): void
     {
-        $have = array_map('strtolower', $plan['role_ids'] ?? []);
-        $wanted = array_values(array_filter(
-            GdapRoleSet::ids(),
-            fn (string $id): bool => in_array($id, $have, true),
-        ));
-
-        return $wanted !== [] ? $wanted : GdapRoleSet::ids();
-    }
-
-    /**
-     * @param  array<string, mixed>  $plan
-     * @param  array<string, mixed>  $assignment
-     */
-    private function applyAssignmentResult(array &$plan, array $assignment): void
-    {
-        $active = strtolower((string) ($assignment['status'] ?? '')) === 'active'
-            && GdapRoleSet::covers($assignment['role_ids'] ?? [], GdapRoleSet::ids());
-
-        if ($active) {
-            $plan['status'] = 'ready';
-            $plan['blocks_connect'] = false;
-            $plan['access_assigned'] = true;
-            $plan['summary'] = 'GDAP is active and the technician security group is assigned.';
-
+        if (! Schema::hasTable('gdap_relationships')) {
             return;
         }
 
-        $plan['status'] = 'unassigned';
-        $plan['blocks_connect'] = true;
-        $plan['access_assigned'] = false;
-        $plan['summary'] = 'The technician security group assignment was sent. Connect stays blocked until Microsoft marks it active.';
+        $now = Carbon::now();
+        $seenIds = [];
+
+        foreach ($mine as $rel) {
+            $relId = (string) ($rel['id'] ?? '');
+            if ($relId === '') {
+                continue;
+            }
+            $seenIds[] = $relId;
+
+            $existing = GdapRelationship::query()->where('relationship_id', $relId)->first();
+            $previousStatus = $existing?->status;
+            $newStatus = (string) ($rel['status'] ?? '');
+
+            $approvalUrl = strtolower($newStatus) === 'approvalpending'
+                ? $this->graph->approvalUrl($relId)
+                : null;
+
+            GdapRelationship::query()->updateOrCreate(
+                ['relationship_id' => $relId],
+                [
+                    'client_id' => $client->id,
+                    'customer_tenant_id' => $tenantId,
+                    'display_name' => (string) ($rel['display_name'] ?? ''),
+                    'status' => $newStatus,
+                    'duration' => $rel['duration'] ?? null,
+                    'auto_extend_duration' => $rel['auto_extend'] ?? null,
+                    'created_at_graph' => isset($rel['created_at']) ? Carbon::parse((string) $rel['created_at']) : null,
+                    'activated_at_graph' => isset($rel['activated_at']) ? Carbon::parse((string) $rel['activated_at']) : null,
+                    'end_at_graph' => isset($rel['end_at']) ? Carbon::parse((string) $rel['end_at']) : null,
+                    'etag' => $rel['etag'] ?? null,
+                    'roles_json' => array_values($rel['role_ids'] ?? []),
+                    'access_assignments_json' => array_values($assignmentCache[$relId] ?? []),
+                    'approval_url' => $approvalUrl,
+                    'synced_at' => $now,
+                ],
+            );
+
+            if ($previousStatus !== null && $previousStatus !== $newStatus && Schema::hasTable('gdap_audit_logs')) {
+                GdapAuditLog::query()->create([
+                    'client_id' => $client->id,
+                    'user_id' => null,
+                    'customer_tenant_id' => $tenantId,
+                    'relationship_id' => $relId,
+                    'action' => 'status_changed',
+                    'from_status' => $previousStatus,
+                    'to_status' => $newStatus,
+                    'request_summary' => ['source' => 'sync'],
+                    'response_summary' => ['display_name' => (string) ($rel['display_name'] ?? '')],
+                    'created_at' => $now,
+                ]);
+            }
+        }
+
+        // Remove stale cached rows for this client that Microsoft no longer returns.
+        $prune = GdapRelationship::query()->where('client_id', $client->id);
+        if ($seenIds !== []) {
+            $prune->whereNotIn('relationship_id', $seenIds);
+        }
+        $prune->delete();
     }
 
-    private function tenantIdFor(Client $client): ?string
+    public function tenantIdFor(Client $client): ?string
     {
         $saved = $this->normalizeTenantId($client->entra_tenant_id);
         if ($saved !== null) {
@@ -357,8 +291,9 @@ class GdapReconcileService
     {
         return [
             'status' => 'error',
+            'flags' => ['error'],
             'blocks_connect' => false,
-            'summary' => 'GDAP is on but the partner app is not configured. Set GDAP_PARTNER_TENANT_ID and the app id and secret. Connect Microsoft is not gated.',
+            'summary' => 'GDAP is on but the partner app is not configured. Set GDAP_PARTNER_TENANT_ID, GDAP_CLIENT_ID, and certificate paths (or client secret).',
             'error' => 'gdap_not_configured',
             'customer_tenant_id' => $this->normalizeTenantId($client->entra_tenant_id),
         ];
@@ -366,38 +301,34 @@ class GdapReconcileService
 
     /**
      * @param  array<string, mixed>  $fields
-     * @param  array<string, mixed>|null  $previous  when set, a failed check keeps the previous block
      */
-    private function persist(Client $client, array $fields, ?array $previous): void
+    public function persistSnapshot(Client $client, array $fields): void
     {
-        $previous = is_array($previous) ? $previous : [];
-        $failed = ($fields['status'] ?? '') === 'error' && $previous !== [];
+        $previous = is_array($client->gdap_snapshot) ? $client->gdap_snapshot : [];
 
         $snapshot = [
             'status' => (string) ($fields['status'] ?? 'error'),
-            'blocks_connect' => (bool) ($fields['blocks_connect'] ?? false),
+            'flags' => array_values($fields['flags'] ?? []),
+            'blocks_connect' => false,
             'customer_tenant_id' => $fields['customer_tenant_id'] ?? ($previous['customer_tenant_id'] ?? null),
             'resolved_domain' => filled($client->primary_domain) ? strtolower(trim((string) $client->primary_domain)) : null,
             'relationship_id' => $fields['relationship_id'] ?? null,
             'display_name' => $fields['display_name'] ?? null,
             'relationship_status' => $fields['relationship_status'] ?? null,
+            'relationship_count' => (int) ($fields['relationship_count'] ?? 0),
             'end_at' => $fields['end_at'] ?? null,
+            'days_until_expiry' => $fields['days_until_expiry'] ?? null,
+            'expiry_severity' => $fields['expiry_severity'] ?? null,
             'auto_extend' => (bool) ($fields['auto_extend'] ?? false),
             'access_assigned' => (bool) ($fields['access_assigned'] ?? false),
+            'is_standard_role_set' => (bool) ($fields['is_standard_role_set'] ?? false),
             'approval_url' => $this->safeApprovalUrl($fields['approval_url'] ?? null),
+            'pending_days' => $fields['pending_days'] ?? null,
             'missing_roles' => array_values($fields['missing_roles'] ?? []),
             'summary' => (string) ($fields['summary'] ?? ''),
             'error' => $fields['error'] ?? null,
             'checked_at' => Carbon::now()->toIso8601String(),
         ];
-
-        if ($failed && ($previous['blocks_connect'] ?? false)) {
-            $snapshot['blocks_connect'] = true;
-            $snapshot['status'] = (string) ($previous['status'] ?? 'error');
-            $snapshot['approval_url'] = $this->safeApprovalUrl($previous['approval_url'] ?? null);
-            $snapshot['relationship_id'] = $previous['relationship_id'] ?? null;
-            $snapshot['summary'] = trim((string) ($previous['summary'] ?? '').' Last check failed: '.$snapshot['summary']);
-        }
 
         $client->update(['gdap_snapshot' => $snapshot]);
         $client->gdap_snapshot = $snapshot;
