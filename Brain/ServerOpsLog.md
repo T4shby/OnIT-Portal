@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-11-30 ~22:28 UK - Deploy fail-fast reliability pass + GDAP management (`4fb2e1e`)
+
+| | |
+|---|---|
+| Intent | Ship reliability fail-fast pass (`39a1e62`), OnIT - Standard GDAP read-only sync and management UI/jobs (`b734a20`), and rebuilt Vite CSS (`4fb2e1e`). |
+| Operator | agent |
+| SHA before -> after | `9aeb13e` -> `4fb2e1e` |
+| Steps | Pre-flight `.env` key presence check found `ENTRA_SYNC_CLIENT_ID`, `ENTRA_SYNC_CLIENT_SECRET`, `GDAP_CLIENT_ID`, `GDAP_CLIENT_SECRET`, and `HUNTRESS_CONSOLE_BASE_URL` missing (previously relied on silent fallbacks). Backed up `.env` to `/root/onit-portal-env-20261130.bak` (chmod 600) and added those 5 explicit keys (Microsoft app credentials copied in-process; no secrets printed). Rebuilt `public/build` (`app-CLOXpnRu.css`) and pushed `4fb2e1e`. SSH: vhost fetch on bare mirror, `git archive main` into live path, removed stale `app-B074yVdZ.css` and `public/hot`, chown, composer install --no-dev, `migrate --force` (`2026_11_30_120000_create_gdap_relationships_and_audit_logs_tables`), route/config/view clear (no `cache:clear`), `PortalLinkSeeder`, `optimize`, chown storage and bootstrap/cache, `systemctl reload plesk-php84-fpm`. |
+| Result | Success. Live `.deployed-commit` = `4fb2e1e`. Migration ran in 360ms. `/up` 200, `/login` 200, `/admin/gdap` 302. `admin/gdap` routes and `portal:audit-gdap` / `portal:poll-gdap-approvals` schedules verified. |
+| Rollback / watch | Redeploy `9aeb13e` from bare mirror if needed (new GDAP tables are additive and safe to leave; `.env` backup at `/root/onit-portal-env-20261130.bak`). Verify `/admin/gdap`, client GDAP detail page, and Integration Health after first read-only GDAP refresh. |
+
 ### 2026-11-18 ~00:50 UK - Dropsuite orgs defaults to everything
 
 | | |
