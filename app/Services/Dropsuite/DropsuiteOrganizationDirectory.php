@@ -38,11 +38,7 @@ class DropsuiteOrganizationDirectory
             return [];
         }
 
-        try {
-            return $this->metrics->listResellerOrganizations($fresh);
-        } catch (\Throwable) {
-            return [];
-        }
+        return $this->metrics->listResellerOrganizations($fresh);
     }
 
     /**

@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Models\Client;
+use App\Jobs\RefreshM365InsightsJob;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class M365DirectoryTest extends TestCase
@@ -24,6 +26,10 @@ class M365DirectoryTest extends TestCase
             'services.entra_sync.client_secret' => 'test-secret',
             'services.entra_sync.directory_cache_minutes' => 15,
         ]);
+
+        // Page views queue the insights refresh (licence/MFA/SharePoint reports). Production
+        // runs it on the database queue; these tests cover the directory, not those reports.
+        Queue::fake([RefreshM365InsightsJob::class]);
     }
 
     public function test_client_admin_can_view_directory(): void

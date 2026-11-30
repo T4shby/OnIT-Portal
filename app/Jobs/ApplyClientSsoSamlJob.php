@@ -91,7 +91,7 @@ class ApplyClientSsoSamlJob implements ShouldQueue, ShouldBeUnique
                 'duration_ms' => (int) round((microtime(true) - $started) * 1000),
             ]);
 
-            return;
+            throw $e;
         }
 
         Cache::put('client_sso_idp.'.$client->id, [

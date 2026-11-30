@@ -189,7 +189,11 @@ class HuntressIncidentService
                 'error' => $e->getMessage(),
             ]);
 
-            return null;
+            throw new \RuntimeException(
+                "Huntress incident {$incidentId} detail fetch failed for client {$client->id}: {$e->getMessage()}",
+                0,
+                $e,
+            );
         }
     }
 

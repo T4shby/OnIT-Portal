@@ -113,10 +113,11 @@ class MfaAuthenticationMethodsService
                 'error' => $e->getMessage(),
             ]);
 
-            $payload = $this->unavailablePayload('mfa_request_failed');
-            Cache::put($this->cacheKey($client->id), $payload, now()->addMinutes(30));
-
-            return $payload;
+            throw new \RuntimeException(
+                "MFA authentication methods refresh failed for client {$client->id}: {$e->getMessage()}",
+                0,
+                $e,
+            );
         }
     }
 

@@ -7,11 +7,34 @@ use App\Models\Client;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class ClientRoleAccessTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Page views queue background refreshes. Production runs them on the database
+        // queue; here they are recorded and never executed against live provider APIs.
+        Queue::fake();
+
+        // The support page reads SuperOps tickets synchronously. Answer with an empty list.
+        Http::fake([
+            '*superops.ai*' => Http::response([
+                'data' => [
+                    'getTicketList' => [
+                        'tickets' => [],
+                        'listInfo' => ['totalCount' => 0, 'hasMore' => false],
+                    ],
+                ],
+            ], 200),
+        ]);
+    }
 
     private function clientWithEntra(): Client
     {
@@ -38,7 +61,7 @@ class ClientRoleAccessTest extends TestCase
             'email' => 'jane@example.test',
         ]);
 
-        Cache::put("client:{$client->id}:superops-dashboard:v5", [
+        Cache::put("client:{$client->id}:superops-dashboard:v7", [
             'assets_total' => 50,
             'open_tickets_total' => 9,
             'open_tickets_table' => [
@@ -110,7 +133,7 @@ class ClientRoleAccessTest extends TestCase
             'role' => UserRole::ClientAdmin,
         ]);
 
-        Cache::put("client:{$client->id}:superops-dashboard:v5", [
+        Cache::put("client:{$client->id}:superops-dashboard:v7", [
             'assets_total' => 5,
             'open_tickets_total' => 2,
             'open_tickets_table' => [
@@ -150,7 +173,7 @@ class ClientRoleAccessTest extends TestCase
             'role' => UserRole::ClientAdmin,
         ]);
 
-        Cache::put("client:{$clientB->id}:superops-dashboard:v5", [
+        Cache::put("client:{$clientB->id}:superops-dashboard:v7", [
             'assets_total' => 99,
             'open_tickets_total' => 99,
             'tickets_created' => ['7' => 99, '14' => 99, '30' => 99, 'all' => 99],

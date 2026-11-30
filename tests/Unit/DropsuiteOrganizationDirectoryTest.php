@@ -24,7 +24,11 @@ class DropsuiteOrganizationDirectoryTest extends TestCase
 
     public function test_suggests_live_client_by_name_and_skips_inactive(): void
     {
-        $live = Client::factory()->create(['name' => 'YorPower', 'is_active' => true]);
+        $live = Client::factory()->create([
+            'name' => 'YorPower',
+            'is_active' => true,
+            'product_entitlements' => ['dropsuite' => ['entitled' => true]],
+        ]);
         Client::factory()->create(['name' => 'YorPower Archive', 'is_active' => false]);
         Client::factory()->create(['name' => 'Finishing Design Services', 'is_active' => true]);
 
@@ -43,6 +47,7 @@ class DropsuiteOrganizationDirectoryTest extends TestCase
         $client = Client::factory()->create([
             'name' => 'Schneider FM',
             'primary_domain' => 'schneiderfm.co.uk',
+            'product_entitlements' => ['dropsuite' => ['entitled' => true]],
             'is_active' => true,
         ]);
 

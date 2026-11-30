@@ -99,17 +99,10 @@ class EntraMailDomainSyncServiceTest extends TestCase
             'primary_domain' => null,
         ]);
 
-        $result = app(EntraMailDomainSyncService::class)->sync($client);
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Microsoft Graph domains request failed: 403');
 
-        $this->assertTrue($result['ok']);
-        $this->assertTrue($result['seeded_primary']);
-        $this->assertSame('clientco.co.uk', $client->fresh()->primary_domain);
-        $this->assertNotNull($result['domains_api_error']);
-        $this->assertDatabaseHas('client_domains', [
-            'client_id' => $client->id,
-            'domain' => 'clientco.co.uk',
-            'source' => 'entra_mail',
-        ]);
+        app(EntraMailDomainSyncService::class)->sync($client);
     }
 
     public function test_cross_check_flags_portal_only_and_entra_only(): void

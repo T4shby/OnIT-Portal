@@ -25,11 +25,7 @@ class SupportController extends Controller
         $error = null;
 
         if ($this->tickets->isAvailable()) {
-            try {
-                $ticketData = $this->tickets->listTicketsForUser($user, (int) $request->integer('page', 1));
-            } catch (\Throwable) {
-                $error = 'Unable to load support tickets right now.';
-            }
+            $ticketData = $this->tickets->listTicketsForUser($user, (int) $request->integer('page', 1));
         }
 
         return view('support.index', [
@@ -46,17 +42,7 @@ class SupportController extends Controller
             return redirect()->route('support.index')->with('error', 'SuperOps is not configured.');
         }
 
-        try {
-            $ticket = $this->tickets->getTicket($ticketId);
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Support ticket show failed', [
-                'ticket_id' => $ticketId,
-                'user_id' => $request->user()->id,
-                'error' => $e->getMessage(),
-            ]);
-
-            return redirect()->route('support.index')->with('error', 'Ticket not found.');
-        }
+        $ticket = $this->tickets->getTicket($ticketId);
 
         // Same 404 for missing and forbidden - avoid ticket-id existence oracle.
         if (! $ticket || ! $this->tickets->userCanViewTicket($ticket, $request->user())) {
@@ -74,17 +60,7 @@ class SupportController extends Controller
             abort(404);
         }
 
-        try {
-            $ticket = $this->tickets->getTicket($ticketId);
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Support ticket actions failed', [
-                'ticket_id' => $ticketId,
-                'user_id' => $request->user()->id,
-                'error' => $e->getMessage(),
-            ]);
-
-            abort(404);
-        }
+        $ticket = $this->tickets->getTicket($ticketId);
 
         if (! $ticket || ! $this->tickets->userCanViewTicket($ticket, $request->user())) {
             abort(404);

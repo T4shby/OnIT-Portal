@@ -64,6 +64,8 @@ class RefreshM365InsightsJob implements ShouldBeUnique, ShouldQueue
                 'duration_ms' => (int) round((microtime(true) - $started) * 1000),
                 'finished_at' => now()->toIso8601String(),
             ], now()->addDay());
+
+            throw $e;
         } finally {
             Cache::forget('m365_insights.refresh_queued.'.$client->id);
             Cache::forget('m365_insights.refresh_started.'.$client->id);

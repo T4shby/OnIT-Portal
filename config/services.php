@@ -27,14 +27,14 @@ return [
         'client_id' => env('MICROSOFT_CLIENT_ID'),
         'client_secret' => env('MICROSOFT_CLIENT_SECRET'),
         'redirect' => env('MICROSOFT_REDIRECT_URI'),
-        'tenant' => env('MICROSOFT_TENANT_ID', 'organizations'),
+        'tenant' => env('MICROSOFT_TENANT_ID'),
     ],
 
     'azure' => [
         'client_id' => env('MICROSOFT_CLIENT_ID'),
         'client_secret' => env('MICROSOFT_CLIENT_SECRET'),
         'redirect' => env('MICROSOFT_REDIRECT_URI'),
-        'tenant' => env('MICROSOFT_TENANT_ID', 'organizations'),
+        'tenant' => env('MICROSOFT_TENANT_ID'),
         // No stateless/stateful switch: the OAuth state check is always on and does
         // not use the session (App\Support\MicrosoftOAuthState).
     ],
@@ -46,7 +46,7 @@ return [
         'microsoft_365_url' => env('MICROSOFT_365_PORTAL_URL'),
         'knowledge_base_url' => env('KNOWLEDGE_BASE_URL'),
         'billing_portal_url' => env('BILLING_PORTAL_URL'),
-        'super_admin_email' => env('SUPER_ADMIN_EMAIL', 'admin@onit.example'),
+        'super_admin_email' => env('SUPER_ADMIN_EMAIL'),
     ],
 
     'pax8' => [
@@ -58,7 +58,7 @@ return [
     ],
 
     'dropsuite' => [
-        'api_url' => env('DROPSUITE_API_URL', 'https://dropsuite.uk/api'),
+        'api_url' => env('DROPSUITE_API_URL'),
         'reseller_token' => env('DROPSUITE_RESELLER_TOKEN'),
         'auth_token' => env('DROPSUITE_AUTH_TOKEN'),
         'enabled' => env('DROPSUITE_ENABLED', false),
@@ -67,7 +67,7 @@ return [
     'superops' => [
         'api_token' => env('SUPEROPS_API_TOKEN'),
         'subdomain' => env('SUPEROPS_SUBDOMAIN'),
-        'region' => env('SUPEROPS_REGION', 'us'),
+        'region' => env('SUPEROPS_REGION'),
         'portal_url' => env('SUPEROPS_PORTAL_URL', 'https://app.superops.ai'),
         'requester_portal_url' => env('SUPEROPS_REQUESTER_PORTAL_URL')
             ?: (filled(env('SUPEROPS_SUBDOMAIN'))
@@ -102,13 +102,13 @@ return [
         'api_secret' => env('HUNTRESS_API_SECRET'),
         'enabled' => env('HUNTRESS_ENABLED', false),
         // Partner console base for “Open in Huntress” (no trailing slash).
-        'console_base_url' => env('HUNTRESS_CONSOLE_BASE_URL', 'https://on-it-technology-partners.huntress.io'),
+        'console_base_url' => env('HUNTRESS_CONSOLE_BASE_URL'),
     ],
 
     'entra_sync' => [
         'enabled' => env('ENTRA_SYNC_ENABLED', false),
-        'client_id' => env('ENTRA_SYNC_CLIENT_ID', env('MICROSOFT_CLIENT_ID')),
-        'client_secret' => env('ENTRA_SYNC_CLIENT_SECRET', env('MICROSOFT_CLIENT_SECRET')),
+        'client_id' => env('ENTRA_SYNC_CLIENT_ID'),
+        'client_secret' => env('ENTRA_SYNC_CLIENT_SECRET'),
         'directory_cache_minutes' => (float) env('ENTRA_DIRECTORY_CACHE_MINUTES', 5),
         // Prewarm requeue (default 2.5m with PORTAL_PREWARM_INTERVAL_MINUTES).
         'directory_refresh_after_minutes' => (float) env('ENTRA_DIRECTORY_REFRESH_AFTER_MINUTES', 2.5),
@@ -147,8 +147,8 @@ return [
     'gdap' => [
         'enabled' => filter_var(env('GDAP_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
         'partner_tenant_id' => env('GDAP_PARTNER_TENANT_ID'),
-        'client_id' => env('GDAP_CLIENT_ID', env('ENTRA_SYNC_CLIENT_ID', env('MICROSOFT_CLIENT_ID'))),
-        'client_secret' => env('GDAP_CLIENT_SECRET', env('ENTRA_SYNC_CLIENT_SECRET', env('MICROSOFT_CLIENT_SECRET'))),
+        'client_id' => env('GDAP_CLIENT_ID'),
+        'client_secret' => env('GDAP_CLIENT_SECRET'),
         'technician_group_id' => env('GDAP_TECHNICIAN_GROUP_ID'),
         'duration' => 'P730D',
         'auto_extend_duration' => 'P180D',

@@ -200,9 +200,11 @@ class SuperOpsScimRepairService
                 $objectIds,
             );
         } catch (Throwable $e) {
-            $blockers[] = 'Provision-on-demand: '.$e->getMessage();
-
-            return 0;
+            throw new \RuntimeException(
+                "Provision-on-demand failed for client {$client->id}: {$e->getMessage()}",
+                0,
+                $e,
+            );
         }
     }
 

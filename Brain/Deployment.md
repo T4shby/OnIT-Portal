@@ -128,6 +128,7 @@ MICROSOFT_REDIRECT_URI=https://app.onit.ltd/auth/microsoft/callback
 
 SUPEROPS_API_TOKEN=
 SUPEROPS_SUBDOMAIN=onitltd
+SUPEROPS_REGION=us
 SUPEROPS_REQUESTER_PORTAL_URL=https://portal.onit.ltd
 SUPEROPS_TECHNICIAN_LOGIN_PATH="/#/technician/login"
 SUPEROPS_REQUESTER_LOGIN_PATH="/#/requester/login"
@@ -171,6 +172,21 @@ GDAP_TECHNICIAN_GROUP_ID=
 See [EntraGroupSync.md](EntraGroupSync.md) for optional keys (`ENTRA_SYNC_CLIENT_ID`, provision-on-demand interval, etc.).
 
 GDAP (`GDAP_ENABLED`, partner tenant id, technician group) is documented in [Gdap.md](Gdap.md). A fresh install stays false until the On IT tenant consent is done. Production was set true on 2026-11-13; see [ServerOpsLog.md](ServerOpsLog.md). `portal:audit-gdap` runs at 04:40 and no-ops while the flag is false.
+
+#### Env keys with no fallback (fail-fast, 2026-11-30)
+
+Config no longer reuses other keys or defaults for these. Set them explicitly in the live `.env` before deploying, or the feature that needs them will fail loudly:
+
+| Key | Needed when | Notes |
+|---|---|---|
+| `APP_URL`, `MICROSOFT_TENANT_ID`, `SUPER_ADMIN_EMAIL`, `DB_*` | Always (production) | Checked at boot. A missing value stops the app from booting. |
+| `SUPEROPS_REGION` | `SUPEROPS_API_TOKEN` is set | `us` or `eu`. Previously defaulted to `us`. |
+| `ENTRA_SYNC_CLIENT_ID`, `ENTRA_SYNC_CLIENT_SECRET` | Entra sync on | No longer falls back to `MICROSOFT_CLIENT_ID` / `_SECRET`. Set them to the same values if that is the intent. |
+| `GDAP_CLIENT_ID`, `GDAP_CLIENT_SECRET` | `GDAP_ENABLED=true` | No longer falls back to the Entra sync or Microsoft values. |
+| `DROPSUITE_API_URL` | `DROPSUITE_ENABLED=true` | Previously defaulted to `https://dropsuite.uk/api`. |
+| `HUNTRESS_CONSOLE_BASE_URL` | Optional | Blank hides the "Open in Huntress" link. Previously defaulted to the On IT partner console. |
+
+Only the first row is checked at boot. The other rows are checked when their feature runs. A missing one shows as "not configured" on Integration Health or fails the action that needs it.
 
 ### 7. Run Migrations and Seeders
 

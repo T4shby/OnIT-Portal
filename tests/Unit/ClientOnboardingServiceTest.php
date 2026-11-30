@@ -174,13 +174,14 @@ class ClientOnboardingServiceTest extends TestCase
         $this->assertStringContainsString('1', $warnings[0]);
     }
 
-    public function test_checklist_has_twelve_zero_training_steps(): void
+    public function test_checklist_has_thirteen_steps_including_mail_dns(): void
     {
         $client = Client::factory()->create();
 
         $keys = collect(app(ClientOnboardingService::class)->steps($client))->pluck('key');
 
         $this->assertSame([
+            'mail_domains_dns',
             'superops_linked',
             'pax8_linked',
             'entra_group_created',
@@ -195,7 +196,7 @@ class ClientOnboardingServiceTest extends TestCase
             'handed_off',
         ], $keys->all());
         $this->assertFalse($keys->contains('platform_graph_permissions'));
-        $this->assertSame(12, $keys->count());
+        $this->assertSame(13, $keys->count());
     }
 
     public function test_run_sync_step_is_button_clicks_not_server_deploy(): void
@@ -287,7 +288,7 @@ class ClientOnboardingServiceTest extends TestCase
         $progress = app(ClientOnboardingService::class)->progress($client);
 
         $this->assertGreaterThanOrEqual(8, $progress['complete']);
-        $this->assertSame(12, $progress['total']);
+        $this->assertSame(13, $progress['total']);
     }
 
     public function test_unsaved_client_does_not_mark_superops_linked_complete(): void

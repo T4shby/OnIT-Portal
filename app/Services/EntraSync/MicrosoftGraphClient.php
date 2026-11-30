@@ -975,13 +975,9 @@ class MicrosoftGraphClient
 
                 // Role patch on Application often lags SP - re-pick assignable role each few tries.
                 if ($attempt === 1 || $attempt % 3 === 0) {
-                    try {
-                        $resolved = $this->resolveAssignableAppRoleId($tenantId, $spId, $appId);
-                        array_unshift($roleCandidates, $resolved);
-                        $roleCandidates = array_values(array_unique(array_filter($roleCandidates)));
-                    } catch (Throwable) {
-                        // keep previous candidates
-                    }
+                    $resolved = $this->resolveAssignableAppRoleId($tenantId, $spId, $appId);
+                    array_unshift($roleCandidates, $resolved);
+                    $roleCandidates = array_values(array_unique(array_filter($roleCandidates)));
                 }
             }
 
@@ -1804,9 +1800,14 @@ class MicrosoftGraphClient
 
         try {
             $servicePrincipalId = $this->resolveEnterpriseServicePrincipalId($tenantId, $appId);
-        } catch (Throwable) {
-            // Orphaned Application (client) ID or deleted enterprise SP - must recreate.
-            return true;
+        } catch (RuntimeException $e) {
+            $msg = strtolower($e->getMessage());
+            if (str_contains($msg, 'not found') || str_contains($msg, '404') || str_contains($msg, 'no enterprise')) {
+                // Orphaned Application (client) ID or deleted enterprise SP - must recreate.
+                return true;
+            }
+
+            throw $e;
         }
 
         if ($this->countScimSynchronizationTemplates($tenantId, $servicePrincipalId) === 0) {
@@ -1841,40 +1842,26 @@ class MicrosoftGraphClient
             $idsToDelete[] = strtolower(trim((string) $knownAppClientId));
         }
 
-        try {
-            $byName = $this->findApplicationByDisplayName($tenantId, $displayName);
-            if ($byName !== null && filled($byName['appId'] ?? null)) {
-                $idsToDelete[] = strtolower((string) $byName['appId']);
-            }
-        } catch (Throwable $e) {
-            Log::warning('SCIM recreate: name lookup before delete failed', [
-                'tenant_id' => $tenantId,
-                'error' => $e->getMessage(),
-            ]);
+        $byName = $this->findApplicationByDisplayName($tenantId, $displayName);
+        if ($byName !== null && filled($byName['appId'] ?? null)) {
+            $idsToDelete[] = strtolower((string) $byName['appId']);
         }
 
         foreach (array_values(array_unique($idsToDelete)) as $appId) {
-            try {
-                $this->deleteEnterpriseApplicationByAppId($tenantId, $appId);
-            } catch (Throwable $e) {
-                Log::warning('SCIM recreate: delete failed', [
-                    'tenant_id' => $tenantId,
-                    'app_id' => $appId,
-                    'error' => $e->getMessage(),
-                ]);
-            }
+            $this->deleteEnterpriseApplicationByAppId($tenantId, $appId);
         }
 
         for ($attempt = 1; $attempt <= 12; $attempt++) {
-            $stillThere = null;
-            try {
-                $stillThere = $this->findApplicationByDisplayName($tenantId, $displayName);
-            } catch (Throwable) {
-                break;
-            }
+            $stillThere = $this->findApplicationByDisplayName($tenantId, $displayName);
 
             if ($stillThere === null) {
                 break;
+            }
+
+            if ($attempt === 12) {
+                throw new RuntimeException(
+                    "Microsoft Graph application '{$displayName}' in tenant {$tenantId} was still present after delete."
+                );
             }
 
             usleep(1_000_000);
@@ -2224,13 +2211,9 @@ class MicrosoftGraphClient
 
         for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
             // Refresh job id from Graph - create can return an id before the task is fully registered.
-            try {
-                $resolved = $this->resolveCurrentScimJobId($tenantId, $servicePrincipalId);
-                if ($resolved !== '') {
-                    $currentJobId = $resolved;
-                }
-            } catch (Throwable) {
-                // keep previous id
+            $resolved = $this->resolveCurrentScimJobId($tenantId, $servicePrincipalId);
+            if ($resolved !== '') {
+                $currentJobId = $resolved;
             }
 
             $schemaResponse = $this->graphGet(
@@ -3383,7 +3366,9 @@ class MicrosoftGraphClient
         );
 
         if (! $existingAssigned->successful()) {
-            return false;
+            throw new RuntimeException(
+                "Microsoft Graph failed listing claimsMappingPolicies for service principal {$servicePrincipalId} in tenant {$tenantId}: HTTP {$existingAssigned->status()} {$this->shortGraphErrorBody($existingAssigned->body())}"
+            );
         }
 
         foreach ($existingAssigned->json('value') ?? [] as $policy) {
@@ -3842,22 +3827,12 @@ class MicrosoftGraphClient
      */
     public function getSecureScoreSummary(string $tenantId): array
     {
-        try {
-            $response = $this->request($tenantId)
-                ->get('https://graph.microsoft.com/v1.0/security/secureScores', [
-                    '$top' => 1,
-                    '$orderby' => 'createdDateTime desc',
-                    '$select' => 'currentScore,maxScore,createdDateTime',
-                ]);
-        } catch (Throwable $e) {
-            return [
-                'score' => null,
-                'max' => null,
-                'percentage' => null,
-                'available' => false,
-                'reason' => 'secure_score_request_failed',
-            ];
-        }
+        $response = $this->request($tenantId)
+            ->get('https://graph.microsoft.com/v1.0/security/secureScores', [
+                '$top' => 1,
+                '$orderby' => 'createdDateTime desc',
+                '$select' => 'currentScore,maxScore,createdDateTime',
+            ]);
 
         if ($response->status() === 403 || $response->status() === 401) {
             return [
@@ -3937,26 +3912,23 @@ class MicrosoftGraphClient
             '$top' => 999,
         ];
 
-        try {
-            do {
-                $response = $this->request($tenantId)->get($url, $query);
-                $query = [];
+        do {
+            $response = $this->request($tenantId)->get($url, $query);
+            $query = [];
 
-                if ($response->status() === 403 || $response->status() === 401) {
-                    return [
-                        'available' => false,
-                        'reason' => 'mfa_permission_missing',
-                        'users' => [],
-                    ];
-                }
+            if ($response->status() === 403 || $response->status() === 401) {
+                return [
+                    'available' => false,
+                    'reason' => 'mfa_permission_missing',
+                    'users' => [],
+                ];
+            }
 
-                if ($response->failed()) {
-                    return [
-                        'available' => false,
-                        'reason' => 'mfa_unavailable',
-                        'users' => [],
-                    ];
-                }
+            if ($response->failed()) {
+                throw new RuntimeException(
+                    "Microsoft Graph MFA userRegistrationDetails failed for tenant {$tenantId}: HTTP {$response->status()} {$this->shortGraphErrorBody($response->body())}"
+                );
+            }
 
                 foreach ($response->json('value') ?? [] as $row) {
                     if (! is_array($row)) {
@@ -3998,13 +3970,6 @@ class MicrosoftGraphClient
                 $next = $response->json('@odata.nextLink');
                 $url = is_string($next) && $next !== '' ? $next : '';
             } while ($url !== '');
-        } catch (Throwable) {
-            return [
-                'available' => false,
-                'reason' => 'mfa_request_failed',
-                'users' => [],
-            ];
-        }
 
         if ($users === []) {
             return [
@@ -4045,20 +4010,16 @@ class MicrosoftGraphClient
             'site_count' => 0,
         ];
 
-        try {
-            $response = Http::withToken($this->accessToken($tenantId))
+        $response = Http::withToken($this->accessToken($tenantId))
+            ->withHeaders(['Accept' => 'text/csv'])
+            ->timeout(30)
+            ->get("https://graph.microsoft.com/v1.0/reports/getSharePointSiteUsageDetail(period='D7')");
+
+        if ($this->shouldRefreshTokenOnResponse($response)) {
+            $response = Http::withToken($this->accessToken($tenantId, refresh: true))
                 ->withHeaders(['Accept' => 'text/csv'])
                 ->timeout(30)
                 ->get("https://graph.microsoft.com/v1.0/reports/getSharePointSiteUsageDetail(period='D7')");
-
-            if ($this->shouldRefreshTokenOnResponse($response)) {
-                $response = Http::withToken($this->accessToken($tenantId, refresh: true))
-                    ->withHeaders(['Accept' => 'text/csv'])
-                    ->timeout(30)
-                    ->get("https://graph.microsoft.com/v1.0/reports/getSharePointSiteUsageDetail(period='D7')");
-            }
-        } catch (Throwable) {
-            return $empty;
         }
 
         if (in_array($response->status(), [401, 403], true)) {
@@ -4068,7 +4029,9 @@ class MicrosoftGraphClient
         }
 
         if ($response->failed()) {
-            return $empty;
+            throw new RuntimeException(
+                "Microsoft Graph SharePoint usage report failed for tenant {$tenantId}: HTTP {$response->status()} {$this->shortGraphErrorBody($response->body())}"
+            );
         }
 
         $parsed = $this->parseSharePointUsageCsv($response->body());
@@ -4231,14 +4194,10 @@ class MicrosoftGraphClient
      */
     private function tryDkimSigningConfigsFromGraph(string $tenantId): array
     {
-        try {
-            $response = $this->graphGet(
-                $tenantId,
-                'https://graph.microsoft.com/beta/admin/exchange/dkimSigningConfigs',
-            );
-        } catch (Throwable) {
-            return ['available' => false, 'reason' => 'dkim_signing_request_failed', 'configs' => []];
-        }
+        $response = $this->graphGet(
+            $tenantId,
+            'https://graph.microsoft.com/beta/admin/exchange/dkimSigningConfigs',
+        );
 
         return $this->mapDkimSigningConfigsResponse($response, allowNotFound: true);
     }
@@ -4250,13 +4209,9 @@ class MicrosoftGraphClient
     {
         $url = 'https://outlook.office365.com/adminapi/beta/'.$tenantId.'/DkimSigningConfig';
 
-        try {
-            $response = $this->exchangeRequest($tenantId)->get($url);
-            if ($this->shouldRefreshTokenOnResponse($response)) {
-                $response = $this->exchangeRequest($tenantId, refreshToken: true)->get($url);
-            }
-        } catch (Throwable) {
-            return ['available' => false, 'reason' => 'dkim_signing_request_failed', 'configs' => []];
+        $response = $this->exchangeRequest($tenantId)->get($url);
+        if ($this->shouldRefreshTokenOnResponse($response)) {
+            $response = $this->exchangeRequest($tenantId, refreshToken: true)->get($url);
         }
 
         return $this->mapDkimSigningConfigsResponse($response, allowNotFound: false);
@@ -4329,13 +4284,18 @@ class MicrosoftGraphClient
 
         $enabled = filter_var($row['enabled'] ?? $row['Enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $status = trim((string) ($row['status'] ?? $row['Status'] ?? ''));
+        if ($status === '') {
+            throw new RuntimeException(
+                "DKIM signing configuration for domain '{$domain}' is missing required 'status' field."
+            );
+        }
         $statusNorm = strtolower($status);
         $signing = $enabled && in_array($statusNorm, ['valid', 'enabled'], true);
 
         return [
             'domain' => $domain,
             'enabled' => $enabled,
-            'status' => $status !== '' ? $status : ($enabled ? 'Unknown' : 'Disabled'),
+            'status' => $status,
             'signing' => $signing,
         ];
     }

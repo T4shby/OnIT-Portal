@@ -78,8 +78,21 @@
                         stop();
                     }
                 })
-                .catch(function () {
-                    /* keep last good snapshot */
+                .catch(function (err) {
+                    stop();
+                    var el = root();
+                    if (el) {
+                        el.setAttribute('data-poll-error', err && err.message ? err.message : 'Poll failed');
+                        var banner = el.querySelector('[data-poll-error-banner]');
+                        if (!banner) {
+                            banner = document.createElement('div');
+                            banner.setAttribute('data-poll-error-banner', '1');
+                            banner.className = 'mb-3 rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800';
+                            el.prepend(banner);
+                        }
+                        banner.textContent = 'Live refresh poll failed: ' + (err && err.message ? err.message : 'request error') + '. Reload the page to retry.';
+                    }
+                    console.error('Live fragment poll failed', err);
                 });
         }
 

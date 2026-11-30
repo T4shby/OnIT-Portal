@@ -231,11 +231,11 @@ class DropsuiteClientMetricsServiceTest extends TestCase
         ]);
 
         $client = Client::factory()->create(['dropsuite_organization_id' => '19771']);
-        $summary = app(DropsuiteClientMetricsService::class)->refreshAndStore($client);
 
-        $this->assertTrue($summary->available);
-        $this->assertCount(1, $summary->accounts);
-        Log::shouldNotHaveReceived('warning');
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage("Dropsuite resource 'sharepoints' failed:");
+
+        app(DropsuiteClientMetricsService::class)->refreshAndStore($client);
     }
 
     public function test_refresh_throws_when_org_has_no_user_token_and_no_cache(): void

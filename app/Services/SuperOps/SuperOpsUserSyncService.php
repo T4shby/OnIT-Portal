@@ -99,7 +99,11 @@ class SuperOpsUserSyncService
                     'error' => $e->getMessage(),
                 ]);
 
-                return null;
+                throw new \RuntimeException(
+                    "SuperOps requester count failed for client {$client->id}: {$e->getMessage()}",
+                    0,
+                    $e,
+                );
             }
         });
     }
@@ -581,7 +585,11 @@ class SuperOpsUserSyncService
         } catch (\Throwable $e) {
             Log::warning('SuperOps user sync failed', ['email' => $user->email, 'error' => $e->getMessage()]);
 
-            return false;
+            throw new \RuntimeException(
+                "SuperOps user sync failed for {$user->email}: {$e->getMessage()}",
+                0,
+                $e,
+            );
         }
     }
 }

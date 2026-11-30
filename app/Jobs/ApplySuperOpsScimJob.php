@@ -86,7 +86,7 @@ class ApplySuperOpsScimJob implements ShouldQueue, ShouldBeUnique, ShouldBeEncry
                 'duration_ms' => (int) round((microtime(true) - $started) * 1000),
             ]);
 
-            return;
+            throw $e;
         }
 
         $nameMappingsOk = (bool) ($result['nameMappingsConfigured'] ?? false);

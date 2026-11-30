@@ -155,17 +155,14 @@ class HuntressClientMetricsService
             $payload = $this->api->get('organizations/'.$organizationId);
             $mapped = $this->mapOrganizationPayload($payload);
 
-            try {
-                $incidentPayload = $this->incidents->refreshAndStore($client);
-                $mapped['open_incidents'] = (int) ($incidentPayload['active_count'] ?? $mapped['open_incidents'] ?? 0);
-                $mapped['resolved_incidents'] = (int) ($incidentPayload['resolved_count'] ?? 0);
-            } catch (Throwable $incidentError) {
-                Log::warning('Huntress incident list refresh failed; keeping org summary', [
-                    'client_id' => $client->id,
-                    'error' => $incidentError->getMessage(),
-                ]);
-                $mapped['resolved_incidents'] = $mapped['resolved_incidents'] ?? null;
+            $incidentPayload = $this->incidents->refreshAndStore($client);
+            if (! array_key_exists('active_count', $incidentPayload) || ! array_key_exists('resolved_count', $incidentPayload)) {
+                throw new \RuntimeException(
+                    "Huntress incident payload for client {$client->id} is missing required active_count/resolved_count fields."
+                );
             }
+            $mapped['open_incidents'] = (int) $incidentPayload['active_count'];
+            $mapped['resolved_incidents'] = (int) $incidentPayload['resolved_count'];
 
             $mapped['last_refreshed_at'] = now()->toIso8601String();
 

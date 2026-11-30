@@ -369,13 +369,7 @@ class DropsuiteClientMetricsService
             return [];
         }
 
-        try {
-            $payloads = $this->api->getMany('accounts', $tokenByOrgId, ['page' => 1, 'per_page' => 1]);
-        } catch (\Throwable $e) {
-            report($e);
-
-            return [];
-        }
+        $payloads = $this->api->getMany('accounts', $tokenByOrgId, ['page' => 1, 'per_page' => 1]);
 
         $counts = [];
         foreach ($tokenByOrgId as $oid => $token) {
@@ -408,13 +402,7 @@ class DropsuiteClientMetricsService
             return count($rows);
         }
 
-        try {
-            return count($this->fetchAccountsForOrganization($organizationId, $accessToken));
-        } catch (\Throwable $e) {
-            report($e);
-
-            return null;
-        }
+        return count($this->fetchAccountsForOrganization($organizationId, $accessToken));
     }
 
     /**
@@ -541,12 +529,11 @@ class DropsuiteClientMetricsService
 
             return $hadEmail ? $filtered : $out;
         } catch (Throwable $e) {
-            Log::info('Dropsuite optional resource skipped', [
-                'path' => $path,
-                'error' => $e->getMessage(),
-            ]);
-
-            return [];
+            throw new \RuntimeException(
+                "Dropsuite resource '{$path}' failed: {$e->getMessage()}",
+                0,
+                $e,
+            );
         }
     }
 

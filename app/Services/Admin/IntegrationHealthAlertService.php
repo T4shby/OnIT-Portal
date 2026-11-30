@@ -118,31 +118,24 @@ class IntegrationHealthAlertService
 
         $webhook = trim((string) config('services.integration_health_alerts.teams_webhook_url', ''));
         if ($webhook !== '') {
-            try {
-                $response = Http::timeout(12)->post($webhook, [
-                    'text' => $text,
-                ]);
-                if ($response->successful()) {
-                    $channels[] = 'teams';
-                } else {
-                    Log::warning('IH Teams alert failed', ['status' => $response->status()]);
-                }
-            } catch (Throwable $e) {
-                Log::warning('IH Teams alert exception', ['error' => $e->getMessage()]);
+            $response = Http::timeout(12)->post($webhook, [
+                'text' => $text,
+            ]);
+            if (! $response->successful()) {
+                throw new \RuntimeException(
+                    "Integration Health Teams webhook delivery failed with HTTP {$response->status()}."
+                );
             }
+            $channels[] = 'teams';
         }
 
         $emails = $this->alertEmails();
         if ($emails !== []) {
-            try {
-                Mail::raw($text, function ($message) use ($emails, $severity, $headline): void {
-                    $message->to($emails)
-                        ->subject('[On IT Portal] Integration Health '.$severity.': '.$headline);
-                });
-                $channels[] = 'email';
-            } catch (Throwable $e) {
-                Log::warning('IH email alert exception', ['error' => $e->getMessage()]);
-            }
+            Mail::raw($text, function ($message) use ($emails, $severity, $headline): void {
+                $message->to($emails)
+                    ->subject('[On IT Portal] Integration Health '.$severity.': '.$headline);
+            });
+            $channels[] = 'email';
         }
 
         return $channels;

@@ -67,6 +67,8 @@ class RefreshSuperOpsDashboardJob implements ShouldQueue, ShouldBeUnique
                 'duration_ms' => (int) round((microtime(true) - $started) * 1000),
                 'finished_at' => now()->toIso8601String(),
             ], now()->addDay());
+
+            throw $e;
         } finally {
             Cache::forget('superops_dashboard.refresh_queued.'.$client->id);
             Cache::forget('superops_dashboard.refresh_started.'.$client->id);

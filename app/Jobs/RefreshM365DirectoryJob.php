@@ -79,6 +79,8 @@ class RefreshM365DirectoryJob implements ShouldQueue, ShouldBeUnique
                 'duration_ms' => (int) round((microtime(true) - $started) * 1000),
                 'finished_at' => now()->toIso8601String(),
             ], now()->addDay());
+
+            throw $e;
         } finally {
             Cache::forget('m365_directory.refresh_queued.'.$client->id);
             Cache::forget('m365_directory.refresh_started.'.$client->id);

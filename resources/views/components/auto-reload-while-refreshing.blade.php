@@ -16,14 +16,20 @@
             var attempts = 0;
             try {
                 attempts = parseInt(sessionStorage.getItem(key) || '0', 10) || 0;
-            } catch (e) {}
+            } catch (e) {
+                console.error('Auto-reload disabled: sessionStorage unavailable', e);
+                return;
+            }
             if (attempts >= maxAttempts) {
                 return;
             }
             setTimeout(function () {
                 try {
                     sessionStorage.setItem(key, String(attempts + 1));
-                } catch (e) {}
+                } catch (e) {
+                    console.error('Auto-reload aborted: cannot persist attempt counter', e);
+                    return;
+                }
                 window.location.reload();
             }, seconds * 1000);
         })();
@@ -32,6 +38,8 @@
     <script>
         try {
             sessionStorage.removeItem('auto_reload_attempts:' + window.location.pathname);
-        } catch (e) {}
+        } catch (e) {
+            console.error('Failed to clear auto-reload attempt counter', e);
+        }
     </script>
 @endif

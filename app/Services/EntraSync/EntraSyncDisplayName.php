@@ -19,7 +19,13 @@ class EntraSyncDisplayName
             return $base;
         }
 
-        return $emailFallback !== null ? (string) str($emailFallback)->before('@') : 'Unknown';
+        if ($emailFallback !== null && trim($emailFallback) !== '') {
+            return (string) str($emailFallback)->before('@');
+        }
+
+        throw new \InvalidArgumentException(
+            'Cannot derive Entra display name: both displayName and emailFallback are empty.'
+        );
     }
 
     /** Combined SuperOps-style label. Directory table uses baseName() + a Type column instead. */

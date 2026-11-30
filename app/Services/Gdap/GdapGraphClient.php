@@ -180,16 +180,20 @@ class GdapGraphClient
             return null;
         }
 
-        try {
-            $response = Http::timeout(15)
-                ->acceptJson()
-                ->get('https://login.microsoftonline.com/'.rawurlencode($domain).'/v2.0/.well-known/openid-configuration');
-        } catch (\Throwable) {
+        $url = 'https://login.microsoftonline.com/'.rawurlencode($domain).'/v2.0/.well-known/openid-configuration';
+        $response = Http::timeout(15)
+            ->acceptJson()
+            ->get($url);
+
+        if ($response->status() === 400 || $response->status() === 404) {
             return null;
         }
 
         if ($response->failed()) {
-            return null;
+            throw new GdapGraphException(
+                "Microsoft OpenID configuration lookup for domain '{$domain}' failed with HTTP {$response->status()}.",
+                $response->status(),
+            );
         }
 
         $issuer = (string) $response->json('issuer');

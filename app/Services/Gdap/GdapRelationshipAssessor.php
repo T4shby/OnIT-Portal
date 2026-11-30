@@ -292,8 +292,12 @@ class GdapRelationshipAssessor
 
         try {
             $end = Carbon::parse($endAt);
-        } catch (\Throwable) {
-            return false;
+        } catch (\Throwable $e) {
+            throw new \RuntimeException(
+                "Invalid GDAP relationship endDateTime value '{$endAt}': {$e->getMessage()}",
+                0,
+                $e,
+            );
         }
 
         return $end->lessThanOrEqualTo(Carbon::instance(\DateTimeImmutable::createFromInterface($now))->addDays($days));

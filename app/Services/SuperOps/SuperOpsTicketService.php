@@ -192,21 +192,17 @@ class SuperOpsTicketService
      */
     private function conversationRows(string $ticketId): array
     {
-        try {
-            $data = $this->api->query(<<<'GQL'
-                query getTicketConversationList($input: TicketIdentifierInput!) {
-                    getTicketConversationList(input: $input) {
-                        content
-                        time
-                        type
-                        user
-                        attachments { fileName }
-                    }
+        $data = $this->api->query(<<<'GQL'
+            query getTicketConversationList($input: TicketIdentifierInput!) {
+                getTicketConversationList(input: $input) {
+                    content
+                    time
+                    type
+                    user
+                    attachments { fileName }
                 }
-            GQL, ['input' => ['ticketId' => $ticketId]]);
-        } catch (\Throwable) {
-            return [];
-        }
+            }
+        GQL, ['input' => ['ticketId' => $ticketId]]);
 
         $list = $data['getTicketConversationList'] ?? [];
 

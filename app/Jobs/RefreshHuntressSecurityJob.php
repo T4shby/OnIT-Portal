@@ -64,6 +64,8 @@ class RefreshHuntressSecurityJob implements ShouldQueue, ShouldBeUnique
                 'duration_ms' => (int) round((microtime(true) - $started) * 1000),
                 'finished_at' => now()->toIso8601String(),
             ], now()->addDay());
+
+            throw $e;
         } finally {
             Cache::forget('huntress_security.refresh_queued.'.$client->id);
             Cache::forget('huntress_security.refresh_started.'.$client->id);

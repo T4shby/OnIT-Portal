@@ -44,27 +44,12 @@ class WarmClientOnboardingChecksJob implements ShouldQueue, ShouldBeUnique
             return;
         }
 
-        try {
-            $onboarding->scimExportHealth($client);
-        } catch (\Throwable $e) {
-            Log::warning('Onboarding SCIM health warm failed', [
-                'client_id' => $client->id,
-                'error' => $e->getMessage(),
-            ]);
-        }
+        $onboarding->scimExportHealth($client);
 
-        // countClientRequesters() catches its own API errors.
         $superOpsUsers->countClientRequesters($client);
 
-        try {
-            $client->load('domains');
-            $summary = $dkimSigning->summaryForClient($client, fresh: true);
-            $dkimSigning->syncChecklist($client, $summary);
-        } catch (\Throwable $e) {
-            Log::warning('Onboarding DKIM signing warm failed', [
-                'client_id' => $client->id,
-                'error' => $e->getMessage(),
-            ]);
-        }
+        $client->load('domains');
+        $summary = $dkimSigning->summaryForClient($client, fresh: true);
+        $dkimSigning->syncChecklist($client, $summary);
     }
 }

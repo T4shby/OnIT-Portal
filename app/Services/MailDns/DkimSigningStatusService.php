@@ -71,16 +71,7 @@ class DkimSigningStatusService
             return $this->withPortalFlags($client, $cached);
         }
 
-        try {
-            $raw = $this->graph->listDkimSigningConfigs($tenantId);
-        } catch (Throwable $e) {
-            $raw = [
-                'available' => false,
-                'reason' => 'dkim_signing_request_failed',
-                'configs' => [],
-            ];
-            report($e);
-        }
+        $raw = $this->graph->listDkimSigningConfigs($tenantId);
 
         $byDomain = [];
         foreach ($raw['configs'] ?? [] as $row) {

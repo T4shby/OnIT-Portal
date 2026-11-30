@@ -30,7 +30,6 @@ jobs:
 
       - name: Composer security audit
         run: composer audit --no-interaction
-        continue-on-error: true
 
       - name: PHPUnit
         run: php artisan test
@@ -50,7 +49,6 @@ jobs:
 
       - name: Production dependency audit
         run: npm audit --omit=dev
-        continue-on-error: true
 
       - name: Build assets
         run: npm run build

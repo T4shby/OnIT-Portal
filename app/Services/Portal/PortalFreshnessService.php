@@ -155,10 +155,12 @@ class PortalFreshnessService
         $tz = $configured['timezone'];
         try {
             $now = now($tz);
-        } catch (\Throwable) {
-            $tz = 'Europe/London';
-            $configured['timezone'] = $tz;
-            $now = now($tz);
+        } catch (\Throwable $e) {
+            throw new \RuntimeException(
+                "Invalid portal freshness timezone '{$tz}': {$e->getMessage()}",
+                0,
+                $e,
+            );
         }
 
         $inBusinessHours = $this->inBusinessHours($now);

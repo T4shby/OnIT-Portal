@@ -177,8 +177,20 @@
                         applyQueueFrom(next);
                         applyConfiguredFromForm(next);
                     })
-                    .catch(function () {
-                        /* keep last good snapshot */
+                    .catch(function (err) {
+                        var current = document.getElementById('integration-health-live');
+                        if (current) {
+                            current.setAttribute('data-poll-error', err && err.message ? err.message : 'Poll failed');
+                            var banner = current.querySelector('[data-poll-error-banner]');
+                            if (!banner) {
+                                banner = document.createElement('div');
+                                banner.setAttribute('data-poll-error-banner', '1');
+                                banner.className = 'mb-3 rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800';
+                                current.prepend(banner);
+                            }
+                            banner.textContent = 'Live status poll failed: ' + (err && err.message ? err.message : 'request error') + '. Displayed data may be stale.';
+                        }
+                        console.error('Integration health poll failed', err);
                     });
             }
 

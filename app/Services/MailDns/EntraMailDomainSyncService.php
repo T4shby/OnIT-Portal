@@ -51,41 +51,19 @@ class EntraMailDomainSyncService
         $verified = [];
         $domainsApiError = null;
 
-        try {
-            foreach ($this->graph->listTenantDomains($tenantId) as $row) {
-                if (! $row['is_verified']) {
-                    continue;
-                }
-                $verified[] = [
-                    'domain' => $row['domain'],
-                    'is_default' => $row['is_default'],
-                    'is_initial' => $row['is_initial'],
-                    'is_onmicrosoft' => $row['is_onmicrosoft'],
-                ];
+        foreach ($this->graph->listTenantDomains($tenantId) as $row) {
+            if (! $row['is_verified']) {
+                continue;
             }
-        } catch (Throwable $e) {
-            $domainsApiError = $e->getMessage();
-            Log::info('Entra domains API unavailable; falling back to mailbox suffixes', [
-                'client_id' => $client->id,
-                'error' => $domainsApiError,
-            ]);
+            $verified[] = [
+                'domain' => $row['domain'],
+                'is_default' => $row['is_default'],
+                'is_initial' => $row['is_initial'],
+                'is_onmicrosoft' => $row['is_onmicrosoft'],
+            ];
         }
 
-        $fromMailboxes = [];
-        try {
-            $fromMailboxes = $this->graph->listMailDomainsFromUsers($tenantId);
-        } catch (Throwable $e) {
-            Log::warning('Entra mailbox domain scan failed', [
-                'client_id' => $client->id,
-                'error' => $e->getMessage(),
-            ]);
-            if ($verified === [] && $domainsApiError !== null) {
-                return $this->emptyResult(
-                    'Could not read Entra domains or user mailboxes: '.$e->getMessage(),
-                    domainsApiError: $domainsApiError,
-                );
-            }
-        }
+        $fromMailboxes = $this->graph->listMailDomainsFromUsers($tenantId);
 
         $customVerified = array_values(array_filter(
             $verified,

@@ -150,8 +150,14 @@ class SuperOpsApiClient
 
     private function endpoint(): string
     {
-        return config('services.superops.region', 'us') === 'eu'
-            ? 'https://euapi.superops.ai/msp'
-            : 'https://api.superops.ai/msp';
+        $region = config('services.superops.region');
+
+        return match ($region) {
+            'us' => 'https://api.superops.ai/msp',
+            'eu' => 'https://euapi.superops.ai/msp',
+            default => throw new \RuntimeException(
+                "SUPEROPS_REGION must be 'us' or 'eu' (got ".var_export($region, true).')'
+            ),
+        };
     }
 }

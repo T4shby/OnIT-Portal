@@ -94,6 +94,7 @@ Read these documents before changing application code. **Update Brain for every 
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | Reliability fail-fast pass: background jobs rethrow after recording errors, snapshot command exits non-zero on failures, CI audits block on vulnerabilities, hardcoded env/config fallbacks removed (`ENTRA_SYNC_CLIENT_*` and `GDAP_CLIENT_*` no longer reuse `MICROSOFT_*`; `SUPEROPS_REGION` must be set explicitly), a production boot check for app-wide keys only (`APP_URL`, `MICROSOFT_TENANT_ID`, `SUPER_ADMIN_EMAIL`, DB), Graph/DNS/Dropsuite/Huntress/SuperOps/GDAP error-swallowing catches refactored to throw, browser pollers surface errors, hardcoded test `APP_KEY` removed from `phpunit.xml`. Test suite green with tests isolated from live DNS and provider APIs. See [Deployment.md](Deployment.md) for the production env keys to check before deploy. |
 | 2026-11-18 | Dropsuite orgs opens on Everything from Dropsuite. - [ClientAdminDashboard.md](ClientAdminDashboard.md) |
 | 2026-11-17 | Dropsuite orgs Users column counts mailboxes from GET /accounts. GET /users is one login per organisation. - [ClientAdminDashboard.md](ClientAdminDashboard.md) |
 | 2026-11-17 | Dropsuite orgs waiting list is only clients with Dropsuite sold and no organisation id. - [ClientAdminDashboard.md](ClientAdminDashboard.md) |

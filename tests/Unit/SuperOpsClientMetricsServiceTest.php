@@ -29,6 +29,10 @@ class SuperOpsClientMetricsServiceTest extends TestCase
 
     public function test_refresh_computes_open_closed_and_date_ranges_from_client_tickets(): void
     {
+        // The fixtures assume a 30-day window that crosses a month boundary. Pin the clock
+        // mid-month so the result does not depend on the day this test runs.
+        $this->travelTo(\Carbon\Carbon::parse('2026-11-15 12:00:00', 'Europe/London'));
+
         Http::fake([
             'https://api.superops.ai/msp' => Http::sequence()
                 ->push([
@@ -122,7 +126,16 @@ class SuperOpsClientMetricsServiceTest extends TestCase
                             'listInfo' => ['totalCount' => 23, 'hasMore' => false],
                         ],
                     ],
-                ]),
+                ])
+                // One hardware summary per workstation asset (LAPTOP-PRO, DESKTOP-HOME).
+                ->push(['data' => ['getAssetSummary' => [
+                    'cpu' => [['cpuName' => 'Intel Core i7']],
+                    'memory' => ['totalMemory' => 17179869184],
+                ]]])
+                ->push(['data' => ['getAssetSummary' => [
+                    'cpu' => [['cpuName' => 'Intel Core i3']],
+                    'memory' => ['totalMemory' => 4294967296],
+                ]]]),
         ]);
 
         $client = Client::factory()->create(['superops_account_id' => '6976691098608750592']);
@@ -263,7 +276,13 @@ class SuperOpsClientMetricsServiceTest extends TestCase
             'https://api.superops.ai/msp' => Http::response(['errors' => [['message' => 'boom']]], 200),
         ]);
 
-        (new \App\Jobs\RefreshSuperOpsDashboardJob($client->id))->handle(app(SuperOpsClientMetricsService::class));
+        $threw = false;
+        try {
+            (new \App\Jobs\RefreshSuperOpsDashboardJob($client->id))->handle(app(SuperOpsClientMetricsService::class));
+        } catch (\RuntimeException) {
+            $threw = true;
+        }
+        $this->assertTrue($threw, 'RefreshSuperOpsDashboardJob should rethrow after recording failure.');
 
         $result = Cache::get('superops_dashboard.last_result.'.$client->id);
         $this->assertIsArray($result);

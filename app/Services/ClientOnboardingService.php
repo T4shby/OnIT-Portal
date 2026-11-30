@@ -175,6 +175,21 @@ class ClientOnboardingService
                     'Green = correct. Yellow = present but weak/wrong. Red = missing.',
                     'Hand-off warns if core DNS is still red - it does not block.',
                 ],
+                recovery: [
+                    OnboardingManual::section(
+                        'If DNS or DKIM stays red',
+                        'Edit Client -> Customer tools and checkers -> Mail domains',
+                        array_values(array_filter([
+                            'Compare the red record with the value your DNS host should publish, fix it at the DNS host, then click **Check DNS** again. Changes can take time to propagate.',
+                            $emailAuthRequired
+                                ? 'If DKIM is not Enabled for a domain, enable DKIM signing for that domain in Microsoft Defender first, then click **Refresh DKIM from Microsoft**.'
+                                : null,
+                            $emailAuthRequired
+                                ? 'If the test email fails SPF, DKIM, or DMARC, check the sending path and the headers before ticking the verification boxes.'
+                                : null,
+                        ])),
+                    ),
+                ],
                 sections: [
                     OnboardingManual::section(
                         'Remaining: DNS + email auth',
@@ -1144,15 +1159,10 @@ class ClientOnboardingService
             ->whereNotNull('entra_object_id')
             ->count();
 
-        $superOpsCount = null;
-        try {
-            $syncService = app(\App\Services\SuperOps\SuperOpsUserSyncService::class);
-            $superOpsCount = $live
-                ? $syncService->countClientRequesters($client)
-                : $syncService->cachedClientRequesterCount($client);
-        } catch (\Throwable) {
-            $superOpsCount = null;
-        }
+        $syncService = app(\App\Services\SuperOps\SuperOpsUserSyncService::class);
+        $superOpsCount = $live
+            ? $syncService->countClientRequesters($client)
+            : $syncService->cachedClientRequesterCount($client);
 
         if ($superOpsCount === null) {
             if ($portalScoped <= 2 && filled($client->superops_account_id) && $client->entra_synced_at !== null) {

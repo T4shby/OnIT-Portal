@@ -25,7 +25,8 @@ class CaptureClientMetricSnapshotsCommand extends Command
         }
 
         $count = 0;
-        $query->each(function (Client $client) use ($overview, $snapshots, &$count): void {
+        $failures = 0;
+        $query->each(function (Client $client) use ($overview, $snapshots, &$count, &$failures): void {
             try {
                 $user = $this->pickSnapshotUser($client);
                 if ($user === null) {
@@ -39,14 +40,15 @@ class CaptureClientMetricSnapshotsCommand extends Command
                 $count++;
                 $this->line("Captured snapshot for client #{$client->id}");
             } catch (\Throwable $e) {
+                $failures++;
                 $this->error("Client #{$client->id}: {$e->getMessage()}");
                 report($e);
             }
         });
 
-        $this->info("Done. Captured {$count} snapshot(s).");
+        $this->info("Done. Captured {$count} snapshot(s), {$failures} failure(s).");
 
-        return self::SUCCESS;
+        return $failures > 0 ? self::FAILURE : self::SUCCESS;
     }
 
     /**

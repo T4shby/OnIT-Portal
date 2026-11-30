@@ -30,11 +30,7 @@ class EntraSecurityGroupDirectory
             return $this->selectable($cached);
         }
 
-        try {
-            $groups = $this->graph->listTenantGroups((string) $client->entra_tenant_id);
-        } catch (Throwable) {
-            return [];
-        }
+        $groups = $this->graph->listTenantGroups((string) $client->entra_tenant_id);
 
         Cache::put($this->cacheKey($client->id), $groups, now()->addMinutes(30));
 

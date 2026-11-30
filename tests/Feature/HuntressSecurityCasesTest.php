@@ -7,6 +7,8 @@ use App\Models\Client;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class HuntressSecurityCasesTest extends TestCase
@@ -21,7 +23,12 @@ class HuntressSecurityCasesTest extends TestCase
             'services.huntress.enabled' => true,
             'services.huntress.api_key' => 'k',
             'services.huntress.api_secret' => 's',
+            'services.huntress.console_base_url' => 'https://console.huntress.test',
         ]);
+
+        // Page views queue background refreshes. Production runs them on the database
+        // queue; tests must not execute them against the live Huntress API.
+        Queue::fake();
     }
 
     /**
@@ -159,6 +166,19 @@ class HuntressSecurityCasesTest extends TestCase
 
     public function test_other_client_admin_cannot_open_foreign_incident(): void
     {
+        // Huntress returns the incident with org-a; client B must be refused (404), not served.
+        Http::fake([
+            '*incident_reports/999' => Http::response([
+                'incident_report' => [
+                    'id' => 999,
+                    'organization_id' => 'org-a',
+                    'subject' => 'Secret A only',
+                    'status' => 'open',
+                    'summary' => 'private',
+                ],
+            ], 200),
+        ]);
+
         $clientA = Client::factory()->create(['huntress_organization_id' => 'org-a']);
         $clientB = Client::factory()->create(['huntress_organization_id' => 'org-b']);
         $adminB = User::factory()->create([

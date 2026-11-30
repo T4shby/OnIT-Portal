@@ -31,8 +31,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if (app()->isProduction()) {
+            $this->assertProductionConfig();
             URL::forceScheme('https');
-            URL::forceRootUrl(config('app.url'));
+            URL::forceRootUrl((string) config('app.url'));
         }
 
         RateLimiter::for('auth-callback', function (Request $request) {
@@ -67,5 +68,37 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(function (DiagnosingHealth $event) {
             DB::connection()->getPdo();
         });
+    }
+
+    private function assertProductionConfig(): void
+    {
+        // Only keys whose absence breaks every request. Feature keys (Entra sync, GDAP,
+        // SuperOps, Dropsuite, Huntress) are checked where that feature runs, so a missing
+        // value fails that feature loudly instead of taking the whole portal down at boot.
+        $required = [
+            'APP_URL' => config('app.url'),
+            'MICROSOFT_TENANT_ID' => config('services.microsoft.tenant'),
+            'SUPER_ADMIN_EMAIL' => config('services.portal.super_admin_email'),
+        ];
+
+        if (config('database.default') === 'mysql') {
+            $required['DB_HOST'] = config('database.connections.mysql.host');
+            $required['DB_DATABASE'] = config('database.connections.mysql.database');
+            $required['DB_USERNAME'] = config('database.connections.mysql.username');
+            $required['DB_PASSWORD'] = config('database.connections.mysql.password');
+        }
+
+        $missing = [];
+        foreach ($required as $envKey => $value) {
+            if (! filled($value)) {
+                $missing[] = $envKey;
+            }
+        }
+
+        if ($missing !== []) {
+            throw new \RuntimeException(
+                'Missing required production environment configuration: '.implode(', ', $missing)
+            );
+        }
     }
 }

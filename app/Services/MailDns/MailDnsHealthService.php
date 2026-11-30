@@ -545,13 +545,14 @@ class MailDnsHealthService
             return [];
         }
 
-        try {
-            $records = @dns_get_record($name, $type);
-        } catch (\Throwable) {
-            return [];
+        $records = dns_get_record($name, $type);
+        if ($records === false) {
+            throw new \RuntimeException(
+                "DNS lookup failed for '{$name}' (record type {$type})."
+            );
         }
 
-        return is_array($records) ? $records : [];
+        return $records;
     }
 
     /**

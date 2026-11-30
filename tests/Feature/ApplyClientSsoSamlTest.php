@@ -114,15 +114,22 @@ class ApplyClientSsoSamlTest extends TestCase
         $this->app->instance(MicrosoftGraphClient::class, $graph);
 
         ApplyClientSsoSamlJob::markQueued($client->id);
-        (new ApplyClientSsoSamlJob(
-            $client->id,
-            'https://clientuser.superops.ai/saml/123/meta',
-            'https://portal.onit.ltd/accounts-web/accounts/saml/response/456',
-        ))->handle(
-            app(MicrosoftGraphClient::class),
-            app(\App\Services\ClientOnboardingService::class),
-            app(\App\Services\ActivityLogService::class),
-        );
+        $threw = false;
+        try {
+            (new ApplyClientSsoSamlJob(
+                $client->id,
+                'https://clientuser.superops.ai/saml/123/meta',
+                'https://portal.onit.ltd/accounts-web/accounts/saml/response/456',
+            ))->handle(
+                app(MicrosoftGraphClient::class),
+                app(\App\Services\ClientOnboardingService::class),
+                app(\App\Services\ActivityLogService::class),
+            );
+        } catch (\RuntimeException) {
+            $threw = true;
+        }
+
+        $this->assertTrue($threw, 'ApplyClientSsoSamlJob should rethrow after recording failure.');
 
         $client->refresh();
         $this->assertFalse($client->onboarding_checklist['superops_client_sso_configured'] ?? false);
