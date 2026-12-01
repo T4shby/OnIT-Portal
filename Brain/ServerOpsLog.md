@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-01 ~14:52 UK - Update production `GDAP_TECHNICIAN_GROUP_ID` to standard `GDAPEngineers` group
+
+| | |
+|---|---|
+| Intent | Production `.env` still pointed `GDAP_TECHNICIAN_GROUP_ID` at the older 8-role `GDAPEngineers` group (`3efcf8da-...`), causing all 11 active clients (whose relationships assign the 11-role `GDAPEngineers` group `8c823fa5-37c0-41a6-b488-b83f6b3c568f`) to show as `unassigned`. |
+| Operator | agent |
+| SHA before -> after | `a0b55fa` (live code unchanged; `.env` update only) |
+| Steps | Updated `GDAP_TECHNICIAN_GROUP_ID=8c823fa5-37c0-41a6-b488-b83f6b3c568f` in `/var/www/vhosts/onit.ltd/app.onit.ltd/.env`; ran `config:clear`, `optimize`, chown `storage` + `bootstrap/cache`, `systemctl reload plesk-php84-fpm`, `portal:audit-gdap`, and drained the queue. |
+| Result | Success. GDAP portfolio counts updated from `ready=0, unassigned=11` to `ready=11, unassigned=0, approval_pending=3, needs_tenant=1`. |
+| Rollback / watch | Restore prior `GDAP_TECHNICIAN_GROUP_ID` (`3efcf8da-c59d-4d29-8c5e-b0d0938fbfe6`) if ever needed. Remaining 3 `approval_pending` clients (`Finishing Design Services`, `Reid & Rose Bookkeeping`, `Bray Interiors`) genuinely have no active GDAP in Partner Center. |
+
 ### 2026-12-01 ~13:33 UK - Hotfix Dropsuite 404 optional endpoints + SuperOps per-asset hardware catch (`a0b55fa`)
 
 | | |
