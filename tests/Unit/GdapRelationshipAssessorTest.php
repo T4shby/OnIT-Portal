@@ -178,6 +178,35 @@ class GdapRelationshipAssessorTest extends TestCase
         $this->assertCount(3, $result['relationships']);
     }
 
+    public function test_healthy_active_relationship_with_extra_pending_keeps_healthy_flag(): void
+    {
+        $active = $this->relationship([
+            'id' => 'rel-active',
+            'display_name' => 'LHSetup:abc',
+            'status' => 'active',
+            'activated_at' => '2026-11-29T00:00:00Z',
+            'end_at' => '2028-11-29T00:00:00Z',
+            'role_ids' => GdapRoleSet::ids(),
+        ]);
+        $extraPending = $this->relationship([
+            'id' => 'rel-pending',
+            'display_name' => 'On IT 9 261116',
+            'status' => 'approvalPending',
+            'created_at' => '2026-11-16T00:00:00Z',
+            'activated_at' => null,
+            'end_at' => null,
+            'role_ids' => array_slice(GdapRoleSet::ids(), 0, 8),
+        ]);
+
+        $result = $this->assess(
+            [$active, $extraPending],
+            ['rel-active' => [$this->assignment($this->groupId, GdapRoleSet::ids())]],
+        );
+
+        $this->assertSame('ready', $result['status']);
+        $this->assertSame(['healthy', 'pending'], $result['flags']);
+    }
+
     /**
      * @param  list<array<string, mixed>>  $relationships
      * @param  array<string, list<array<string, mixed>>>  $assignments

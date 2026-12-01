@@ -149,12 +149,12 @@ class GdapRelationshipAssessor
                 $flags[] = 'missing_roles';
             }
 
-            if ($pendingList !== []) {
-                $flags[] = 'pending';
-            }
-
             if ($flags === []) {
                 $flags[] = 'healthy';
+            }
+
+            if ($pendingList !== []) {
+                $flags[] = 'pending';
             }
 
             // Primary status priority: no_groups -> missing_roles -> expiring_red -> expiring_amber -> ready

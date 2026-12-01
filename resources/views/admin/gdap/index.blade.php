@@ -59,7 +59,7 @@
         <form method="GET" action="{{ route('admin.gdap.index') }}" class="flex items-center gap-2 text-xs">
             <input type="hidden" name="filter" value="{{ $filter }}">
             <label for="gdap-sort" class="text-white/60">Sort:</label>
-            <select id="gdap-sort" name="sort" onchange="this.form.submit()" class="portal-input !py-1.5 !text-xs">
+            <select id="gdap-sort" name="sort" onchange="this.form.submit()" class="admin-input !w-auto !py-1.5 !text-xs">
                 <option value="expiry_asc" @selected($sort === 'expiry_asc')>Expiry (soonest first)</option>
                 <option value="expiry_desc" @selected($sort === 'expiry_desc')>Expiry (latest first)</option>
                 <option value="name" @selected($sort === 'name')>Client name (A-Z)</option>
@@ -100,17 +100,20 @@
                         </td>
                         <td class="px-4 py-3 align-top">
                             <div class="flex flex-wrap gap-1.5">
+                                @php $hasHealthy = in_array('healthy', $a['flags'], true); @endphp
                                 @foreach($a['flags'] as $flag)
                                     @php
                                         $badge = match ($flag) {
-                                            'healthy' => ['Healthy', 'border-emerald-400/40 bg-emerald-400/15 text-emerald-100'],
+                                            'healthy' => ['Active', 'border-emerald-400/40 bg-emerald-400/15 text-emerald-100'],
                                             'expired' => ['Expired', 'border-rose-400/50 bg-rose-500/20 text-rose-100'],
                                             'expiring_14' => ['Expiring <14d', 'border-rose-400/50 bg-rose-500/20 text-rose-100'],
                                             'expiring_60' => ['Expiring <60d', 'border-amber-400/50 bg-amber-400/15 text-amber-100'],
                                             'no_groups' => ['No security groups', 'border-rose-400/50 bg-rose-500/20 text-rose-100'],
                                             'partial_groups' => ['Partial groups', 'border-amber-400/50 bg-amber-400/15 text-amber-100'],
                                             'missing_roles' => ['Missing '.count($a['missing_roles']).' role(s)', 'border-amber-400/50 bg-amber-400/15 text-amber-100'],
-                                            'pending' => ['Pending'.($a['pending_days'] !== null ? ' ('.$a['pending_days'].'d)' : ''), 'border-sky-400/50 bg-sky-400/15 text-sky-100'],
+                                            'pending' => $hasHealthy
+                                                ? ['+ extra pending'.($a['pending_days'] !== null ? ' ('.$a['pending_days'].'d)' : ''), 'border-white/20 bg-white/5 text-white/60']
+                                                : ['Pending'.($a['pending_days'] !== null ? ' ('.$a['pending_days'].'d)' : ''), 'border-sky-400/50 bg-sky-400/15 text-sky-100'],
                                             'no_relationship' => ['No relationship', 'border-rose-400/50 bg-rose-500/20 text-rose-100'],
                                             default => [$flag, 'border-white/20 bg-white/10 text-white/80'],
                                         };

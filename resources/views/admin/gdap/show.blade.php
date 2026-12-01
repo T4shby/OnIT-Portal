@@ -46,17 +46,20 @@
                 </p>
             </div>
             <div class="flex flex-wrap gap-1.5">
+                @php $hasHealthy = in_array('healthy', $assessment['flags'], true); @endphp
                 @foreach($assessment['flags'] as $flag)
                     @php
                         $badge = match ($flag) {
-                            'healthy' => ['Healthy', 'border-emerald-400/40 bg-emerald-400/15 text-emerald-100'],
+                            'healthy' => ['Active', 'border-emerald-400/40 bg-emerald-400/15 text-emerald-100'],
                             'expired' => ['Expired', 'border-rose-400/50 bg-rose-500/20 text-rose-100'],
                             'expiring_14' => ['Expiring <14d', 'border-rose-400/50 bg-rose-500/20 text-rose-100'],
                             'expiring_60' => ['Expiring <60d', 'border-amber-400/50 bg-amber-400/15 text-amber-100'],
                             'no_groups' => ['No security groups', 'border-rose-400/50 bg-rose-500/20 text-rose-100'],
                             'partial_groups' => ['Partial groups', 'border-amber-400/50 bg-amber-400/15 text-amber-100'],
                             'missing_roles' => ['Missing roles', 'border-amber-400/50 bg-amber-400/15 text-amber-100'],
-                            'pending' => ['Pending approval', 'border-sky-400/50 bg-sky-400/15 text-sky-100'],
+                            'pending' => $hasHealthy
+                                ? ['+ extra pending', 'border-white/20 bg-white/5 text-white/60']
+                                : ['Pending approval', 'border-sky-400/50 bg-sky-400/15 text-sky-100'],
                             'no_relationship' => ['No relationship', 'border-rose-400/50 bg-rose-500/20 text-rose-100'],
                             default => [$flag, 'border-white/20 bg-white/10 text-white/80'],
                         };
@@ -172,7 +175,7 @@
                     @if(! empty($rel['approval_url']))
                         <div class="flex flex-wrap items-center gap-2" x-data="{ copied: false }">
                             <input type="text" readonly value="{{ $rel['approval_url'] }}"
-                                   class="portal-input flex-1 min-w-[16rem] !py-1.5 !text-xs font-mono"
+                                   class="admin-input flex-1 min-w-[16rem] !py-1.5 !text-xs font-mono"
                                    aria-label="GDAP customer approval URL">
                             <button type="button"
                                     class="cta-btn-ghost px-3 py-1.5 text-xs"
@@ -195,7 +198,7 @@
                                        list="client-admins-{{ $client->id }}"
                                        value="{{ $clientAdminContacts->first()?->email ?? '' }}"
                                        placeholder="client.admin@example.com"
-                                       class="portal-input !py-1.5 !text-xs min-w-[16rem]">
+                                       class="admin-input !w-auto !py-1.5 !text-xs min-w-[16rem]">
                                 <datalist id="client-admins-{{ $client->id }}">
                                     @foreach($clientAdminContacts as $contact)
                                         <option value="{{ $contact->email }}">{{ $contact->name }} ({{ $contact->email }})</option>
