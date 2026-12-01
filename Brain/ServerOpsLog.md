@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-01 ~15:40 UK - Fix GDAP dark-theme inputs and Active + extra pending badge (`c2be64c`)
+
+| | |
+|---|---|
+| Intent | Fix white-on-white inputs on GDAP pages (`portal-input` -> `admin-input`) and keep the green `Active` badge on healthy clients that also have a leftover `approvalPending` request from 16 Nov. |
+| Operator | agent |
+| SHA before -> after | `a0b55fa` -> `c2be64c` |
+| Steps | Updated `GdapRelationshipAssessor` to emit `healthy` before checking leftover `pending` requests; switched GDAP Blade inputs/select to `admin-input` and rendered `+ extra pending` muted beside green `Active`; rebuilt Vite CSS (`app-Bbva1k3i.css`); pushed `c2be64c`. SSH: bare fetch, `git archive main`, removed old `app-CLOXpnRu.css`, chown, route/config/view clear, optimize, chown storage/bootstrap/cache, reload `plesk-php84-fpm`. |
+| Result | Success. Live `.deployed-commit` = `c2be64c`. `/up` 200. 18/18 GDAP tests pass. |
+| Rollback / watch | Redeploy `a0b55fa` if needed. Hard-refresh `/admin/gdap` and a client GDAP detail page to verify dark inputs and green `Active` badges on `Find`, `MXVI`, `Actio Recruitment`, `Premier Fleet Solutions`, and `Bravado Builders`. |
+
 ### 2026-12-01 ~14:52 UK - Update production `GDAP_TECHNICIAN_GROUP_ID` to standard `GDAPEngineers` group
 
 | | |
