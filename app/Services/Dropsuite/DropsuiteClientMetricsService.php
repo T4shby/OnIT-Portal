@@ -9,6 +9,7 @@ use App\Services\Portal\ClearsOrphanedFeedRefreshFlags;
 use App\Services\Portal\ClientVisibilityService;
 use App\Services\Portal\PortalFreshnessService;
 use Carbon\Carbon;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
@@ -528,6 +529,16 @@ class DropsuiteClientMetricsService
             }
 
             return $hadEmail ? $filtered : $out;
+        } catch (RequestException $e) {
+            if ($e->response?->status() === 404) {
+                return [];
+            }
+
+            throw new \RuntimeException(
+                "Dropsuite resource '{$path}' failed: {$e->getMessage()}",
+                0,
+                $e,
+            );
         } catch (Throwable $e) {
             throw new \RuntimeException(
                 "Dropsuite resource '{$path}' failed: {$e->getMessage()}",

@@ -1372,21 +1372,47 @@ class SuperOpsClientMetricsService
                 continue;
             }
 
-            $summary = $this->api->query(<<<'GQL'
-                query getAssetSummary($input: AssetIdentifierInput!) {
-                    getAssetSummary(input: $input) {
-                        cpu { cpuName }
-                        memory { totalMemory }
+            try {
+                $summary = $this->api->query(<<<'GQL'
+                    query getAssetSummary($input: AssetIdentifierInput!) {
+                        getAssetSummary(input: $input) {
+                            cpu { cpuName }
+                            memory { totalMemory }
+                        }
                     }
+                GQL, ['input' => ['assetId' => $assetId]]);
+                $calls++;
+                $mapped = $this->mapHardwareSummary($summary['getAssetSummary'] ?? []);
+            } catch (Throwable $e) {
+                Log::warning('SuperOps asset summary unavailable', [
+                    'asset_id' => $assetId,
+                    'error' => $e->getMessage(),
+                ]);
+                $hardware[$assetId] = [
+                    'failed_at' => now()->toIso8601String(),
+                ];
+                if (str_contains(strtolower($e->getMessage()), 'rate_limit')) {
+                    break;
                 }
-            GQL, ['input' => ['assetId' => $assetId]]);
-            $calls++;
-            $mapped = $this->mapHardwareSummary($summary['getAssetSummary'] ?? []);
+
+                continue;
+            }
 
             $needsInstall = ! filled($asset['purchasedDate'] ?? null) && ! filled($asset['warrantyExpiryDate'] ?? null);
             if ($needsInstall && $calls < 12) {
-                $mapped['os_installed_at'] = $this->windowsInstallDate($assetId);
-                $calls++;
+                try {
+                    $mapped['os_installed_at'] = $this->windowsInstallDate($assetId);
+                    $calls++;
+                } catch (Throwable $e) {
+                    Log::warning('SuperOps asset software list unavailable', [
+                        'asset_id' => $assetId,
+                        'error' => $e->getMessage(),
+                    ]);
+                    if (str_contains(strtolower($e->getMessage()), 'rate_limit')) {
+                        $hardware[$assetId] = $mapped;
+                        break;
+                    }
+                }
             }
 
             $hardware[$assetId] = $mapped;

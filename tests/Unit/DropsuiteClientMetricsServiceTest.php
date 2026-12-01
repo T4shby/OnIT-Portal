@@ -232,6 +232,44 @@ class DropsuiteClientMetricsServiceTest extends TestCase
 
         $client = Client::factory()->create(['dropsuite_organization_id' => '19771']);
 
+        $summary = app(DropsuiteClientMetricsService::class)->refreshAndStore($client);
+
+        $this->assertTrue($summary->available);
+        $this->assertSame(1, $summary->protectedMailboxes);
+        $this->assertSame(0, $summary->sharepointCount);
+        Log::shouldNotHaveReceived('warning');
+    }
+
+    public function test_optional_sharepoint_server_error_still_fails_loudly(): void
+    {
+        Http::fake([
+            'https://dropsuite.us/api/users*' => Http::response([
+                'result_set' => [[
+                    'id' => '1',
+                    'email' => 'admin@customer.test',
+                    'organization_id' => 19771,
+                    'authentication_token' => 'user-org-token',
+                    'admin' => true,
+                ]],
+                'pagination' => ['current_page' => 1, 'total_pages' => 1],
+            ], 200),
+            'https://dropsuite.us/api/accounts*' => Http::response([
+                'result_set' => [[
+                    'id' => 1,
+                    'email' => 'alex@customer.test',
+                    'last_backup' => '2023-05-11T06:43:27.040Z',
+                    'current_backup_status' => 'Running',
+                    'errors' => [],
+                    'user' => ['organization_id' => 19771],
+                ]],
+                'pagination' => ['current_page' => 1, 'total_pages' => 1],
+            ], 200),
+            'https://dropsuite.us/api/onedrives*' => Http::response(['result_set' => []], 200),
+            'https://dropsuite.us/api/sharepoints*' => Http::response(['error' => 'Server Error'], 500),
+        ]);
+
+        $client = Client::factory()->create(['dropsuite_organization_id' => '19771']);
+
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage("Dropsuite resource 'sharepoints' failed:");
 
