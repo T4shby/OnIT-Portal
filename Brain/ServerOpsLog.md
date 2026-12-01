@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-01 ~13:33 UK - Hotfix Dropsuite 404 optional endpoints + SuperOps per-asset hardware catch (`a0b55fa`)
+
+| | |
+|---|---|
+| Intent | Stop false failures on Integration Health caused by `39a1e62` turning Dropsuite 404 on optional `sharepoints`/`sites` endpoints and SuperOps per-asset `getAssetSummary` 500s into whole-client job failures. |
+| Operator | agent |
+| SHA before -> after | `4fb2e1e` -> `a0b55fa` |
+| Steps | Updated `DropsuiteClientMetricsService::fetchOptionalResourceRows()` to return `[]` on HTTP 404 only (still throws on 401/403/5xx); restored per-asset `try/catch` + 1h `failed_at` cooldown in `SuperOpsClientMetricsService::collectHardwareSamples()`; updated unit tests (17/17 pass); pushed `a0b55fa`. SSH: vhost fetch, `git archive main`, chown, composer, migrate (no-op), route/config/view clear, PortalLinkSeeder, optimize, chown storage/bootstrap/cache, reload `plesk-php84-fpm`. |
+| Result | Success. Live `.deployed-commit` = `a0b55fa`. `/up` 200. Smoke-tested `DropsuiteClientMetricsService::refreshAndStore` (client 17: 24 mailboxes, 0 SharePoint sites, no error) and `SuperOpsClientMetricsService::refreshAndStore` (client 12: completed cleanly without throwing). |
+| Rollback / watch | Redeploy `4fb2e1e` if needed. Watch Integration Health over the next 15 minutes as queued Dropsuite and SuperOps jobs clear the earlier action-list errors. |
+
 ### 2026-11-30 ~22:28 UK - Deploy fail-fast reliability pass + GDAP management (`4fb2e1e`)
 
 | | |
