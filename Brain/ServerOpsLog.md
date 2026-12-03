@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-03 ~18:50 UK - Deploy SuperOps rate-limit release + SharePoint 502 soft-fail (`e71c12f`)
+
+| | |
+|---|---|
+| Intent | Stop SuperOps `rate_limit_exceeded` and Graph SharePoint HTTP 502 from filling `failed_jobs` during prewarm / overnight insights. |
+| Operator | agent |
+| SHA before -> after | `c2be64c` -> `e71c12f` |
+| Steps | Pushed `e71c12f` (job backoff 60s/2m/5m, 4 tries, release on rate limit; SharePoint usage soft-fail on 502/503/504). SSH: vhost fetch, `git archive main`, chown, composer install --no-dev, migrate (no-op), route/config/view clear, PortalLinkSeeder, optimize, chown storage/bootstrap/cache, reload `plesk-php84-fpm`. Smoke-tested job backoff/tries via tinker; `M365InsightsService::refreshAndStore` for Ductec LTD (seats=14, SharePoint used bytes present); `SuperOpsClientMetricsService::refreshAndStore` for Ductec LTD (assets=9, open=2). |
+| Result | Success. Live `.deployed-commit` = `e71c12f`. `/up` 200. Local unit tests 16/16 for SuperOps + M365 insights. |
+| Rollback / watch | Redeploy `c2be64c`. Watch Integration Health overnight for fewer SuperOps rate-limit and M365 SharePoint 502 failed_jobs rows. |
+
 ### 2026-12-01 ~15:40 UK - Fix GDAP dark-theme inputs and Active + extra pending badge (`c2be64c`)
 
 | | |
