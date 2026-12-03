@@ -4028,6 +4028,18 @@ class MicrosoftGraphClient
             return $empty;
         }
 
+        // Graph usage reports occasionally return gateway errors. Soft-miss so
+        // licence / Secure Score / MFA insights still store for the client.
+        if (in_array($response->status(), [502, 503, 504], true)) {
+            Log::warning('Microsoft Graph SharePoint usage report transient failure', [
+                'tenant_id' => $tenantId,
+                'status' => $response->status(),
+            ]);
+            $empty['reason'] = 'sharepoint_storage_transient_error';
+
+            return $empty;
+        }
+
         if ($response->failed()) {
             throw new RuntimeException(
                 "Microsoft Graph SharePoint usage report failed for tenant {$tenantId}: HTTP {$response->status()} {$this->shortGraphErrorBody($response->body())}"

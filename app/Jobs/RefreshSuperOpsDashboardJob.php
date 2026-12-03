@@ -14,7 +14,7 @@ class RefreshSuperOpsDashboardJob implements ShouldQueue, ShouldBeUnique
 {
     use Queueable;
 
-    public int $tries = 3;
+    public int $tries = 4;
 
     public int $timeout = 180;
 
@@ -29,6 +29,16 @@ class RefreshSuperOpsDashboardJob implements ShouldQueue, ShouldBeUnique
     public function uniqueId(): string
     {
         return (string) $this->clientId;
+    }
+
+    /**
+     * Space retries so a SuperOps 100 req/min throttle can clear between attempts.
+     *
+     * @return list<int>
+     */
+    public function backoff(): array
+    {
+        return [60, 120, 300];
     }
 
     public function handle(SuperOpsClientMetricsService $metrics): void
@@ -54,11 +64,6 @@ class RefreshSuperOpsDashboardJob implements ShouldQueue, ShouldBeUnique
                 'finished_at' => now()->toIso8601String(),
             ], now()->addDay());
         } catch (\Throwable $e) {
-            Log::error('Background SuperOps dashboard refresh failed', [
-                'client_id' => $client->id,
-                'error' => $e->getMessage(),
-            ]);
-
             $metrics->markRefreshBackoff($client);
 
             Cache::put('superops_dashboard.last_result.'.$client->id, [
@@ -67,6 +72,24 @@ class RefreshSuperOpsDashboardJob implements ShouldQueue, ShouldBeUnique
                 'duration_ms' => (int) round((microtime(true) - $started) * 1000),
                 'finished_at' => now()->toIso8601String(),
             ], now()->addDay());
+
+            if ($this->isRateLimited($e) && $this->attempts() < $this->tries) {
+                $delay = max(60, 60 * $this->attempts());
+                Log::warning('Background SuperOps dashboard refresh rate-limited; releasing for retry', [
+                    'client_id' => $client->id,
+                    'attempt' => $this->attempts(),
+                    'release_after_seconds' => $delay,
+                    'error' => $e->getMessage(),
+                ]);
+                $this->release($delay);
+
+                return;
+            }
+
+            Log::error('Background SuperOps dashboard refresh failed', [
+                'client_id' => $client->id,
+                'error' => $e->getMessage(),
+            ]);
 
             throw $e;
         } finally {
@@ -79,5 +102,13 @@ class RefreshSuperOpsDashboardJob implements ShouldQueue, ShouldBeUnique
     {
         Cache::forget('superops_dashboard.refresh_queued.'.$this->clientId);
         Cache::forget('superops_dashboard.refresh_started.'.$this->clientId);
+    }
+
+    private function isRateLimited(\Throwable $e): bool
+    {
+        $message = strtolower($e->getMessage());
+
+        return str_contains($message, 'rate_limit')
+            || str_contains($message, 'rate_limit_exceeded');
     }
 }

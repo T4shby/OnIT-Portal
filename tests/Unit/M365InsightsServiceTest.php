@@ -248,4 +248,45 @@ class M365InsightsServiceTest extends TestCase
         $this->assertNotNull($madeira);
         $this->assertFalse($madeira['countsTowardUtilisation']);
     }
+
+    public function test_sharepoint_usage_502_is_soft_miss_and_licences_still_store(): void
+    {
+        $client = Client::factory()->create([
+            'entra_tenant_id' => '44444444-4444-4444-4444-444444444444',
+        ]);
+
+        Cache::put('m365_directory.client.'.$client->id, new M365DirectorySnapshot(
+            collect([['type' => 'user']]),
+            collect(),
+            now(),
+        ));
+
+        Http::fake([
+            'https://login.microsoftonline.com/*' => Http::response(['access_token' => 'token']),
+            'https://graph.microsoft.com/v1.0/subscribedSkus*' => Http::response([
+                'value' => [[
+                    'skuId' => 'sku-1',
+                    'skuPartNumber' => 'M365_BUSINESS_PREMIUM',
+                    'consumedUnits' => 3,
+                    'prepaidUnits' => ['enabled' => 5],
+                    'appliesTo' => 'User',
+                    'capabilityStatus' => 'Enabled',
+                ]],
+            ]),
+            'https://graph.microsoft.com/v1.0/security/secureScores*' => Http::response(['value' => []], 200),
+            'https://graph.microsoft.com/v1.0/reports/authenticationMethods/userRegistrationDetails*' => Http::response(['value' => []], 200),
+            'https://graph.microsoft.com/v1.0/reports/getSharePointSiteUsageDetail*' => Http::response([
+                'error' => ['code' => 'badGateway', 'message' => 'The request could not be completed.'],
+            ], 502),
+        ]);
+
+        $summary = (new M365InsightsService(new MicrosoftGraphClient))->refreshAndStore($client);
+
+        $this->assertSame(5, $summary->totalSeatsPurchased);
+        $this->assertSame(3, $summary->totalSeatsAssigned);
+        $this->assertNull($summary->sharePointUsedBytes);
+        $this->assertNull($summary->sharePointAllocatedBytes);
+        $this->assertNull($summary->sharePointSiteCount);
+        $this->assertTrue($summary->hasData());
+    }
 }

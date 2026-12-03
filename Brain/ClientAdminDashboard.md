@@ -291,7 +291,7 @@ Background refresh: `RefreshSuperOpsDashboardJob` on the **`high`** queue (befor
 **Data should exist before anyone opens the page:**
 
 1. Scheduler runs `portal:prewarm-client-dashboards` **every minute**. The command queues a feed only when that feed is cold or past adaptive requeue age. A sweep that runs while a feed is still fresh must not block the next look for an hour.
-2. **SuperOps cold + due-for-refresh always queues** when last success age ≥ adaptive requeue minutes (`PortalFreshnessService::effectiveRequeueMinutes()`), even when the jobs table is deep. Clears orphaned `refresh_queued` when no matching `jobs` row. A failed pull sets a backoff of at least 15 minutes (or the current requeue interval, whichever is longer) so a SuperOps outage is not retried every minute. A manual refresh still queues immediately.
+2. **SuperOps cold + due-for-refresh always queues** when last success age ≥ adaptive requeue minutes (`PortalFreshnessService::effectiveRequeueMinutes()`), even when the jobs table is deep. Clears orphaned `refresh_queued` when no matching `jobs` row. A failed pull sets a backoff of at least 15 minutes (or the current requeue interval, whichever is longer) so a SuperOps outage is not retried every minute. A manual refresh still queues immediately. `RefreshSuperOpsDashboardJob` uses spaced retries (`backoff` 60s / 2m / 5m, up to 4 tries). On SuperOps `rate_limit_exceeded` it **releases** the job back onto the queue with a delay instead of burning all attempts immediately (MSP GraphQL limit is 100 requests/minute per token).
 3. M365 / Huntress / Dropsuite only when cold or past adaptive requeue age, and only when spare queue capacity (&lt; 40 pending).
 4. **Save client** queues the first pull for every sold, mapped feed that has no snapshot yet (SuperOps, M365 directory, M365 licences, Huntress, Dropsuite). Microsoft Accept does the same once Graph setup finishes. Later refreshes stay on the adaptive prewarm. **Sync now** still only syncs portal users.
 5. Page views **serve cache only** - they do not re-queue every time metrics are past the fresh window.
@@ -490,7 +490,7 @@ Source: Microsoft Graph `/subscribedSkus` (enabled user SKUs only). Licensed use
 
 **MFA tile:** registered percent and sample already on the insights payload. The tile expands to registered vs not registered and links to MFA methods.
 
-**SharePoint storage:** `GET /reports/getSharePointSiteUsageDetail(period='D7')`, summed. Soft-fail if Reports.Read.All is missing, same as Secure Score. Allocated is the sum of site quotas, not the tenant's purchased pool.
+**SharePoint storage:** `GET /reports/getSharePointSiteUsageDetail(period='D7')`, summed. Soft-fail if Reports.Read.All is missing, same as Secure Score. Also soft-fail on transient Graph gateway errors (HTTP 502/503/504) so licence / Secure Score / MFA insights still store that run; SharePoint tile stays empty until the next successful report. Allocated is the sum of site quotas, not the tenant's purchased pool.
 
 ### Seat totals + overall utilisation %
 
@@ -618,6 +618,7 @@ PHPUnit mocks Graph, SuperOps, and Huntress - no live API calls. To verify in st
 
 | Date | Change |
 |------|--------|
+| 2026-12-03 | SuperOps dashboard job spaces retries (60s/2m/5m) and releases on `rate_limit_exceeded` instead of failing all attempts at once. M365 SharePoint usage report soft-fails on Graph 502/503/504 so licences / Secure Score / MFA still store. |
 | 2026-11-06 | Dropsuite org import: Admin → Clients → Dropsuite orgs pulls GET /users (id + name only), filters to live portal clients, Link maps `dropsuite_organization_id`. Edit Client can pick from the same list. |
 | 2026-10-19 | Sold product coverage: Export CSV, account-manager column, and super-admin filter by AM (or no AM). |
 | 2026-11-13 | SuperOps `Awaiting Approval` counts as open. A failed device-spec lookup waits an hour before retry, and a rate limit stops that refresh, so Support and Devices is not hammered. |

@@ -290,6 +290,43 @@ class SuperOpsClientMetricsServiceTest extends TestCase
         $this->assertSame(14, Cache::get("client:{$client->id}:superops-dashboard:v7")['assets_total']);
     }
 
+    public function test_job_releases_on_rate_limit_when_attempts_remain(): void
+    {
+        $client = Client::factory()->create(['superops_account_id' => '111']);
+
+        Http::fake([
+            'https://api.superops.ai/msp' => Http::response([
+                'errors' => [[
+                    'message' => 'Internal Server Error(s) while executing query',
+                    'extensions' => [
+                        'clientError' => [['code' => 'rate_limit_exceeded', 'param' => null]],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        $job = \Mockery::mock(\App\Jobs\RefreshSuperOpsDashboardJob::class)->makePartial();
+        $job->__construct($client->id);
+        $job->shouldReceive('attempts')->andReturn(1);
+        $job->shouldReceive('release')->once()->with(60);
+
+        $job->handle(app(SuperOpsClientMetricsService::class));
+
+        $result = Cache::get('superops_dashboard.last_result.'.$client->id);
+        $this->assertIsArray($result);
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('rate_limit_exceeded', (string) $result['error']);
+        $this->assertTrue(app(SuperOpsClientMetricsService::class)->inRefreshBackoff($client));
+    }
+
+    public function test_job_backoff_spaces_retries_for_superops_throttle(): void
+    {
+        $job = new \App\Jobs\RefreshSuperOpsDashboardJob(1);
+
+        $this->assertSame([60, 120, 300], $job->backoff());
+        $this->assertSame(4, $job->tries);
+    }
+
     public function test_page_view_serves_cache_without_requeueing_when_stale(): void
     {
         Bus::fake();
