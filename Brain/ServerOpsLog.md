@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-08 ~11:05 UK - Amber Refresh delayed for transient SuperOps blips (`0109587`)
+
+| | |
+|---|---|
+| Intent | Transient SuperOps failures with fresh cache should show yellow/amber on Admin → Clients, not green Live or red Error. |
+| Operator | agent |
+| SHA before -> after | `6d1d3bc` -> `0109587` |
+| Steps | Added `STATUS_DEGRADED` ("Refresh delayed", amber). SSH: bare fetch, archive, route/config/view clear, optimize, chown, reload `plesk-php84-fpm`. |
+| Result | Success. Live `.deployed-commit` = `0109587`. |
+| Rollback / watch | Redeploy `6d1d3bc`. Hard-refresh Admin → Clients; hover SuperOps chip title should say Refresh delayed when last pull was rate-limited/gateway noise. |
+
 ### 2026-12-08 ~10:55 UK - Deploy SuperOps shared-token isolation hardenings (`6d1d3bc`)
 
 | | |
