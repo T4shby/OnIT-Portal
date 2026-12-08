@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-08 ~10:55 UK - Deploy SuperOps shared-token isolation hardenings (`6d1d3bc`)
+
+| | |
+|---|---|
+| Intent | Cover remaining SuperOps coupling: portal-wide GraphQL throttle (80/min), SuperAdmin-only manual refresh with 5m cooldown + budget check, clearer customer last-updated copy, transient failures with fresh cache do not paint Clients chips red. |
+| Operator | agent |
+| SHA before -> after | `dec3ffb` -> `6d1d3bc` |
+| Steps | Pushed `6d1d3bc`. SSH: bare fetch, archive `main`, route/config/view clear, optimize, chown, reload `plesk-php84-fpm`. Verified `api_max_requests_per_minute=80`, `manual_cooldown=300`, slots_remaining=80, Premier Fleet status live/green. Local tests 26/26. |
+| Result | Success. Live `.deployed-commit` = `6d1d3bc`. `/up` 200. |
+| Rollback / watch | Redeploy `dec3ffb`. Watch morning prewarm for fewer SuperOps rate-limit failures. Hard-refresh Support & Devices as a Client Admin - should show last-updated + automatic copy, no Refresh now. |
+
 ### 2026-12-08 ~10:30 UK - Stop customer SuperOps Refresh now cascading red chips (`dec3ffb`)
 
 | | |
