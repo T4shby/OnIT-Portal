@@ -145,11 +145,12 @@ class ClientProductServiceTest extends TestCase
 
         $svc = app(ClientProductService::class);
 
-        $this->assertSame(ClientProductService::STATUS_LIVE, $svc->status($client, 'superops'));
-        $this->assertSame('green', $svc->statusColour($svc->status($client, 'superops')));
+        $this->assertSame(ClientProductService::STATUS_DEGRADED, $svc->status($client, 'superops'));
+        $this->assertSame('amber', $svc->statusColour($svc->status($client, 'superops')));
+        $this->assertSame('Refresh delayed', $svc->statusLabel($svc->status($client, 'superops')));
     }
 
-    public function test_superops_transient_failure_with_fresh_cache_stays_live(): void
+    public function test_superops_transient_failure_with_fresh_cache_is_amber_not_red(): void
     {
         config([
             'services.superops.api_token' => 'token',
@@ -178,6 +179,8 @@ class ClientProductServiceTest extends TestCase
 
         $svc = app(ClientProductService::class);
 
-        $this->assertSame(ClientProductService::STATUS_LIVE, $svc->status($client, 'superops'));
+        $this->assertSame(ClientProductService::STATUS_DEGRADED, $svc->status($client, 'superops'));
+        $this->assertSame('amber', $svc->statusColour($svc->status($client, 'superops')));
+        $this->assertSame('Refresh delayed', $svc->statusLabel($svc->status($client, 'superops')));
     }
 }

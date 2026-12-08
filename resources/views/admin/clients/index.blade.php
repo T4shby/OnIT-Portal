@@ -38,7 +38,7 @@
                     </span>
                     <span class="inline-flex items-center gap-2">
                         <span class="product-chip product-chip--setup">·</span>
-                        Needs setup
+                        Needs setup / refresh delayed
                     </span>
                     <span class="inline-flex items-center gap-2">
                         <span class="product-chip product-chip--error">·</span>

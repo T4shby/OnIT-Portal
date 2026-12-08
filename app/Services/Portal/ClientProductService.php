@@ -50,6 +50,9 @@ class ClientProductService
 
     public const STATUS_LIVE = 'live';
 
+    /** Live data is still served, but the latest upstream pull failed transiently. */
+    public const STATUS_DEGRADED = 'degraded';
+
     public const STATUS_PLATFORM_DOWN = 'platform_down';
 
     public const STATUS_ERROR = 'error';
@@ -240,6 +243,10 @@ class ClientProductService
             return self::STATUS_ERROR;
         }
 
+        if ($this->hasDegradedRefresh($client, $key)) {
+            return self::STATUS_DEGRADED;
+        }
+
         return self::STATUS_LIVE;
     }
 
@@ -327,7 +334,12 @@ class ClientProductService
 
         $status = $this->status($client, $key);
 
-        return in_array($status, [self::STATUS_SETUP_NEEDED, self::STATUS_PLATFORM_DOWN, self::STATUS_ERROR], true);
+        return in_array($status, [
+            self::STATUS_SETUP_NEEDED,
+            self::STATUS_PLATFORM_DOWN,
+            self::STATUS_ERROR,
+            self::STATUS_DEGRADED,
+        ], true);
     }
 
     public function statusLabel(string $status, ?string $key = null): string
@@ -338,6 +350,7 @@ class ClientProductService
             self::STATUS_NOT_SOLD => $vendor ? 'Not assigned' : 'Not sold',
             self::STATUS_SETUP_NEEDED => $vendor ? 'Link needed' : 'Setup needed',
             self::STATUS_LIVE => $vendor ? 'Assigned' : 'Live',
+            self::STATUS_DEGRADED => 'Refresh delayed',
             self::STATUS_PLATFORM_DOWN => 'Platform down',
             self::STATUS_ERROR => 'Error',
             default => $status,
@@ -348,7 +361,7 @@ class ClientProductService
     {
         return match ($status) {
             self::STATUS_NOT_SOLD => 'grey',
-            self::STATUS_SETUP_NEEDED => 'amber',
+            self::STATUS_SETUP_NEEDED, self::STATUS_DEGRADED => 'amber',
             self::STATUS_LIVE => 'green',
             self::STATUS_PLATFORM_DOWN, self::STATUS_ERROR => 'red',
             default => 'grey',
@@ -508,15 +521,9 @@ class ClientProductService
         }
 
         $error = strtolower((string) ($result['error'] ?? ''));
+        // Transient upstream noise is amber (degraded), not red error.
         if ($this->isTransientUpstreamFailure($error)) {
-            // Last-good snapshot is still served to dashboards. Do not paint the
-            // Admin → Clients chip red for shared-token throttle / gateway noise.
-            if ($this->normalizeKey($key) === self::KEY_SUPEROPS && $this->hasFreshSuperOpsSnapshot($client)) {
-                return false;
-            }
-            if (str_contains($error, 'rate_limit')) {
-                return false;
-            }
+            return false;
         }
 
         $at = $result['finished_at'] ?? $result['at'] ?? null;
@@ -529,6 +536,51 @@ class ClientProductService
         } catch (\Throwable) {
             return true;
         }
+    }
+
+    /**
+     * Latest pull failed transiently, but dashboards can still serve last-good data.
+     */
+    private function hasDegradedRefresh(Client $client, string $key): bool
+    {
+        $cacheKey = match ($this->normalizeKey($key)) {
+            self::KEY_SUPEROPS => 'superops_dashboard.last_result.'.$client->id,
+            self::KEY_HUNTRESS => 'huntress_security.last_result.'.$client->id,
+            self::KEY_DROPSUITE => 'dropsuite_backup.last_result.'.$client->id,
+            self::KEY_M365 => 'm365_insights.last_result.'.$client->id,
+            default => null,
+        };
+
+        if ($cacheKey === null) {
+            return false;
+        }
+
+        $result = Cache::get($cacheKey);
+        if (! is_array($result) || ($result['success'] ?? true) !== false) {
+            return false;
+        }
+
+        $error = strtolower((string) ($result['error'] ?? ''));
+        if (! $this->isTransientUpstreamFailure($error)) {
+            return false;
+        }
+
+        $at = $result['finished_at'] ?? $result['at'] ?? null;
+        if (filled($at)) {
+            try {
+                if (! Carbon::parse((string) $at)->gt(now()->subDay())) {
+                    return false;
+                }
+            } catch (\Throwable) {
+                // Treat unparseable timestamps as recent.
+            }
+        }
+
+        if ($this->normalizeKey($key) === self::KEY_SUPEROPS) {
+            return $this->hasFreshSuperOpsSnapshot($client) || str_contains($error, 'rate_limit');
+        }
+
+        return true;
     }
 
     private function isTransientUpstreamFailure(string $error): bool
