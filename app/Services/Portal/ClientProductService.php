@@ -507,6 +507,13 @@ class ClientProductService
             return false;
         }
 
+        // Shared-token SuperOps throttling is transient. Last good cache is still
+        // served, so do not paint the Clients product chip red for the whole day.
+        $error = strtolower((string) ($result['error'] ?? ''));
+        if (str_contains($error, 'rate_limit')) {
+            return false;
+        }
+
         $at = $result['finished_at'] ?? $result['at'] ?? null;
         if (! filled($at)) {
             return true;

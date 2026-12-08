@@ -33,11 +33,13 @@
     @else
         <span></span>
     @endif
-    @if($orgWide)
+    @if($orgWide && $viewerIsTechnician)
         <form method="POST" action="{{ route('client-admin.refresh') }}" style="margin:0">
             @csrf
             <button type="submit" class="org-cta">Refresh now</button>
         </form>
+    @elseif($orgWide)
+        <p class="org-muted" style="margin:0;font-size:12px">Updates automatically</p>
     @endif
 </div>
 

@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\Client;
 use App\Services\Portal\ClientProductService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class ClientProductServiceTest extends TestCase
@@ -119,5 +120,32 @@ class ClientProductServiceTest extends TestCase
         $this->assertFalse($svc->shouldShowForViewer($client, 'huntress', $admin));
         $this->assertFalse($svc->shouldShowOverviewTile($client, 'huntress', $requester));
         $this->assertTrue($svc->shouldShowOverviewTile($client, 'superops', $admin));
+    }
+
+    public function test_superops_rate_limit_failure_does_not_paint_product_chip_red(): void
+    {
+        config([
+            'services.superops.api_token' => 'token',
+            'services.superops.subdomain' => 'onitltd',
+            'services.superops.region' => 'us',
+        ]);
+
+        $client = Client::factory()->create([
+            'superops_account_id' => '111',
+            'product_entitlements' => [
+                'superops' => ['entitled' => true],
+            ],
+        ]);
+
+        Cache::put('superops_dashboard.last_result.'.$client->id, [
+            'success' => false,
+            'error' => 'SuperOps API error: clientError [{"code":"rate_limit_exceeded","param":null}]',
+            'finished_at' => now()->toIso8601String(),
+        ], now()->addDay());
+
+        $svc = app(ClientProductService::class);
+
+        $this->assertSame(ClientProductService::STATUS_LIVE, $svc->status($client, 'superops'));
+        $this->assertSame('green', $svc->statusColour($svc->status($client, 'superops')));
     }
 }

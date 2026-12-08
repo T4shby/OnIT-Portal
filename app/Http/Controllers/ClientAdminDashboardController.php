@@ -45,6 +45,9 @@ class ClientAdminDashboardController extends Controller
     {
         $user = $request->user();
         abort_unless($user->canViewClientAdminDashboard(), 403);
+        // Customers must not queue SuperOps pulls - a manual refresh during prewarm
+        // can hit the shared 100 req/min MSP token limit and turn other clients red.
+        abort_unless($user->isTeamMember(), 403);
 
         $client = $user->client;
         abort_unless($client && $this->visibility->canAccessClientSystems($user, $client), 404);
