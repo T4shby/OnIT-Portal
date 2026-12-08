@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-08 ~10:30 UK - Stop customer SuperOps Refresh now cascading red chips (`dec3ffb`)
+
+| | |
+|---|---|
+| Intent | Premier Fleet customer admin (`adminonit@premierfleetsolutions.com`) clicked Support & Devices Refresh now at ~10:21 while adaptive prewarm was also pulling SuperOps. Shared MSP token hit `rate_limit_exceeded`; Admin → Clients painted multiple SuperOps chips red via `last_result.success=false`. |
+| Operator | agent |
+| SHA before -> after | `e71c12f` -> `dec3ffb` |
+| Steps | Removed customer Refresh now (staff/team only; customers see Updates automatically). `ClientProductService::hasRecentFailure` ignores SuperOps `rate_limit` errors so product chips stay green while last-good cache is served. Tests 11/11. SSH: bare fetch, archive `main`, route/config/view clear, optimize, chown, reload `plesk-php84-fpm`. Verified Premier Fleet + Bray Interiors product status = live/green. |
+| Result | Success. Live `.deployed-commit` = `dec3ffb`. `/up` 200. |
+| Rollback / watch | Redeploy `e71c12f`. Hard-refresh Admin → Clients. Customer Support & Devices should not show Refresh now. |
+
 ### 2026-12-03 ~18:50 UK - Deploy SuperOps rate-limit release + SharePoint 502 soft-fail (`e71c12f`)
 
 | | |
