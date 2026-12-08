@@ -64,6 +64,14 @@ return [
         'enabled' => env('DROPSUITE_ENABLED', false),
     ],
 
+    'usecure' => [
+        'api_url' => env('USECURE_API_URL'),
+        'api_key' => env('USECURE_API_KEY'),
+        'enabled' => env('USECURE_ENABLED', false),
+        // GraphQL document that accepts $companyId. Blank until portal:probe-usecure locks the fields.
+        'summary_query' => env('USECURE_SUMMARY_QUERY'),
+    ],
+
     'superops' => [
         'api_token' => env('SUPEROPS_API_TOKEN'),
         'subdomain' => env('SUPEROPS_SUBDOMAIN'),
@@ -92,9 +100,13 @@ return [
         'dashboard_cache_minutes' => (float) env('SUPEROPS_DASHBOARD_CACHE_MINUTES', 5),
         // Keep last successful snapshot long enough that deploys/backlogs do not empty demos.
         'dashboard_stale_minutes' => env('SUPEROPS_DASHBOARD_STALE_MINUTES', 10080),
+        // Manual Refresh now (Support & Devices). Prewarm uses respectCooldown=false.
         'dashboard_refresh_cooldown_seconds' => env('SUPEROPS_DASHBOARD_REFRESH_COOLDOWN_SECONDS', 60),
+        'dashboard_manual_refresh_cooldown_seconds' => env('SUPEROPS_DASHBOARD_MANUAL_REFRESH_COOLDOWN_SECONDS', 300),
         // Cap GraphQL pagination so one refresh cannot exceed the queue worker window.
         'dashboard_max_pages' => max(1, (int) env('SUPEROPS_DASHBOARD_MAX_PAGES', 10)),
+        // Stay under SuperOps MSP GraphQL 100 req/min shared token (portal-wide).
+        'api_max_requests_per_minute' => max(1, (int) env('SUPEROPS_API_MAX_REQUESTS_PER_MINUTE', 80)),
     ],
 
     'huntress' => [

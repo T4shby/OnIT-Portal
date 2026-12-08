@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserRole;
 use App\Services\Portal\ClientVisibilityService;
 use App\Services\SuperOps\SuperOpsClientMetricsService;
 use Illuminate\Http\RedirectResponse;
@@ -45,9 +46,9 @@ class ClientAdminDashboardController extends Controller
     {
         $user = $request->user();
         abort_unless($user->canViewClientAdminDashboard(), 403);
-        // Customers must not queue SuperOps pulls - a manual refresh during prewarm
-        // can hit the shared 100 req/min MSP token limit and turn other clients red.
-        abort_unless($user->isTeamMember(), 403);
+        // Only SuperAdmin may manually queue SuperOps. Customers and Account Managers
+        // must not compete with adaptive prewarm for the shared MSP API token.
+        abort_unless($user->role === UserRole::SuperAdmin, 403);
 
         $client = $user->client;
         abort_unless($client && $this->visibility->canAccessClientSystems($user, $client), 404);
@@ -61,7 +62,7 @@ class ClientAdminDashboardController extends Controller
                 $queued ? 'success' : 'error',
                 $queued
                     ? 'Support refresh queued. Numbers on this page update when ready - no full reload.'
-                    : 'Please wait before refreshing again.',
+                    : 'Refresh not queued. Wait a few minutes, or the shared SuperOps API budget is busy - data still updates automatically.',
             );
     }
 

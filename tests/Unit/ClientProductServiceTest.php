@@ -148,4 +148,36 @@ class ClientProductServiceTest extends TestCase
         $this->assertSame(ClientProductService::STATUS_LIVE, $svc->status($client, 'superops'));
         $this->assertSame('green', $svc->statusColour($svc->status($client, 'superops')));
     }
+
+    public function test_superops_transient_failure_with_fresh_cache_stays_live(): void
+    {
+        config([
+            'services.superops.api_token' => 'token',
+            'services.superops.subdomain' => 'onitltd',
+            'services.superops.region' => 'us',
+        ]);
+
+        $client = Client::factory()->create([
+            'superops_account_id' => '111',
+            'product_entitlements' => [
+                'superops' => ['entitled' => true],
+            ],
+        ]);
+
+        Cache::put('client:'.$client->id.':superops-dashboard:v7', [
+            'assets_total' => 9,
+            'open_tickets_total' => 2,
+            'last_refreshed_at' => now()->subMinutes(10)->toIso8601String(),
+        ], now()->addDay());
+
+        Cache::put('superops_dashboard.last_result.'.$client->id, [
+            'success' => false,
+            'error' => 'SuperOps API error: Internal Server Error(s) while executing query',
+            'finished_at' => now()->toIso8601String(),
+        ], now()->addDay());
+
+        $svc = app(ClientProductService::class);
+
+        $this->assertSame(ClientProductService::STATUS_LIVE, $svc->status($client, 'superops'));
+    }
 }

@@ -3,6 +3,7 @@
 namespace App\Services\SuperOps;
 
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -18,15 +19,34 @@ use RuntimeException;
  * - Content-Type: application/json
  * - Body: { "query": "...", "variables": { ... } }
  *
+ * One MSP token is shared across every client refresh. This client paces
+ * outbound calls under {@see config('services.superops.api_max_requests_per_minute')}
+ * so one busy client cannot burn the SuperOps 100 req/min ceiling for everyone.
+ *
  * @see https://developer.superops.com/msp
  * @see Brain/SuperOpsIntegration.md
  */
 class SuperOpsApiClient
 {
+    private const RATE_WINDOW_CACHE_KEY = 'superops.api.request_times';
+
+    private const RATE_LOCK_KEY = 'superops.api.request_lock';
+
     public function isConfigured(): bool
     {
         return filled($this->apiToken())
             && filled(config('services.superops.subdomain'));
+    }
+
+    /**
+     * How many GraphQL calls can still go out in the current rolling minute.
+     */
+    public function requestSlotsRemaining(): int
+    {
+        $max = max(1, (int) config('services.superops.api_max_requests_per_minute', 80));
+        $times = $this->recentRequestTimes();
+
+        return max(0, $max - count($times));
     }
 
     public function query(string $query, array $variables = [], int $timeoutSeconds = 60): array
@@ -34,6 +54,8 @@ class SuperOpsApiClient
         if (! $this->isConfigured()) {
             throw new RuntimeException('SuperOps API is not configured.');
         }
+
+        $this->acquireRequestSlot();
 
         $response = Http::withHeaders([
             'Content-Type' => 'application/json',
@@ -159,5 +181,80 @@ class SuperOpsApiClient
                 "SUPEROPS_REGION must be 'us' or 'eu' (got ".var_export($region, true).')'
             ),
         };
+    }
+
+    /**
+     * Block until a free slot exists in the portal-wide rolling minute window.
+     */
+    private function acquireRequestSlot(): void
+    {
+        $maxPerMinute = max(1, (int) config('services.superops.api_max_requests_per_minute', 80));
+        $deadline = microtime(true) + 55.0;
+
+        while (microtime(true) < $deadline) {
+            $waitSeconds = 0.0;
+            $acquired = false;
+
+            Cache::lock(self::RATE_LOCK_KEY, 5)->block(5, function () use (&$acquired, &$waitSeconds, $maxPerMinute): void {
+                $now = microtime(true);
+                $times = $this->pruneRequestTimes(Cache::get(self::RATE_WINDOW_CACHE_KEY, []), $now);
+
+                if (count($times) >= $maxPerMinute) {
+                    $oldest = (float) $times[0];
+                    $waitSeconds = max(0.1, 60.0 - ($now - $oldest) + 0.05);
+                    Cache::put(self::RATE_WINDOW_CACHE_KEY, $times, now()->addMinutes(2));
+
+                    return;
+                }
+
+                $times[] = $now;
+                Cache::put(self::RATE_WINDOW_CACHE_KEY, $times, now()->addMinutes(2));
+                $acquired = true;
+            });
+
+            if ($acquired) {
+                return;
+            }
+
+            usleep((int) min(5_000_000, (int) round($waitSeconds * 1_000_000)));
+        }
+
+        throw new RuntimeException(
+            'SuperOps API local throttle: waited too long for a free request slot under the shared MSP token budget.'
+        );
+    }
+
+    /**
+     * @return list<float>
+     */
+    private function recentRequestTimes(): array
+    {
+        return $this->pruneRequestTimes(Cache::get(self::RATE_WINDOW_CACHE_KEY, []), microtime(true));
+    }
+
+    /**
+     * @param  mixed  $times
+     * @return list<float>
+     */
+    private function pruneRequestTimes(mixed $times, float $now): array
+    {
+        if (! is_array($times)) {
+            return [];
+        }
+
+        $kept = [];
+        foreach ($times as $time) {
+            if (! is_numeric($time)) {
+                continue;
+            }
+            $asFloat = (float) $time;
+            if (($now - $asFloat) < 60.0) {
+                $kept[] = $asFloat;
+            }
+        }
+
+        sort($kept);
+
+        return array_values($kept);
     }
 }

@@ -507,11 +507,16 @@ class ClientProductService
             return false;
         }
 
-        // Shared-token SuperOps throttling is transient. Last good cache is still
-        // served, so do not paint the Clients product chip red for the whole day.
         $error = strtolower((string) ($result['error'] ?? ''));
-        if (str_contains($error, 'rate_limit')) {
-            return false;
+        if ($this->isTransientUpstreamFailure($error)) {
+            // Last-good snapshot is still served to dashboards. Do not paint the
+            // Admin → Clients chip red for shared-token throttle / gateway noise.
+            if ($this->normalizeKey($key) === self::KEY_SUPEROPS && $this->hasFreshSuperOpsSnapshot($client)) {
+                return false;
+            }
+            if (str_contains($error, 'rate_limit')) {
+                return false;
+            }
         }
 
         $at = $result['finished_at'] ?? $result['at'] ?? null;
@@ -521,6 +526,38 @@ class ClientProductService
 
         try {
             return Carbon::parse((string) $at)->gt(now()->subDay());
+        } catch (\Throwable) {
+            return true;
+        }
+    }
+
+    private function isTransientUpstreamFailure(string $error): bool
+    {
+        return str_contains($error, 'rate_limit')
+            || str_contains($error, 'internal server error')
+            || str_contains($error, 'bad gateway')
+            || str_contains($error, 'http 502')
+            || str_contains($error, 'http 503')
+            || str_contains($error, 'http 504')
+            || str_contains($error, 'timed out')
+            || str_contains($error, 'timeout')
+            || str_contains($error, 'local throttle');
+    }
+
+    private function hasFreshSuperOpsSnapshot(Client $client): bool
+    {
+        $cached = Cache::get('client:'.$client->id.':superops-dashboard:v7');
+        if (! is_array($cached)) {
+            return false;
+        }
+
+        $refreshedAt = $cached['last_refreshed_at'] ?? null;
+        if (! filled($refreshedAt)) {
+            return true;
+        }
+
+        try {
+            return Carbon::parse((string) $refreshedAt)->gt(now()->subDay());
         } catch (\Throwable) {
             return true;
         }

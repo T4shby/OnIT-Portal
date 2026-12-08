@@ -1,5 +1,6 @@
 ﻿@php
     $viewerIsTechnician = auth()->user()?->isTeamMember() ?? false;
+    $viewerIsSuperAdmin = auth()->user()?->role === \App\Enums\UserRole::SuperAdmin;
     $lastUk = $summary->lastRefreshedAt
         ? $summary->lastRefreshedAt->timezone('Europe/London')->format('d M Y H:i').' UK'
         : null;
@@ -19,27 +20,30 @@
 @endphp
 
 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px;margin-bottom:1.25rem">
-    @if($lastUk)
-        <p class="org-muted" style="margin:0;font-size:12px">
+    <p class="org-muted" style="margin:0;font-size:12px;line-height:1.45">
+        @if($lastUk)
             @if($viewerIsTechnician)
                 SuperOps last success {{ $lastUk }}
                 @if($ageMinutes !== null)
                     ({{ $ageMinutes }}m ago)
                 @endif
+                · refreshes automatically in the background
             @else
-                Updated {{ $lastUk }}
+                Last updated {{ $lastUk }}
+                @if($ageMinutes !== null)
+                    ({{ $ageMinutes }}m ago)
+                @endif
+                · refreshes automatically in the background
             @endif
-        </p>
-    @else
-        <span></span>
-    @endif
-    @if($orgWide && $viewerIsTechnician)
+        @else
+            Waiting for the first automatic update · no action needed
+        @endif
+    </p>
+    @if($orgWide && $viewerIsSuperAdmin)
         <form method="POST" action="{{ route('client-admin.refresh') }}" style="margin:0">
             @csrf
             <button type="submit" class="org-cta">Refresh now</button>
         </form>
-    @elseif($orgWide)
-        <p class="org-muted" style="margin:0;font-size:12px">Updates automatically</p>
     @endif
 </div>
 

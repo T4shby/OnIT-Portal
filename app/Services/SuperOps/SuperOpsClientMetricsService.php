@@ -358,13 +358,27 @@ class SuperOpsClientMetricsService
         $this->clearOrphanedRefreshFlags($client->id);
 
         if ($respectCooldown) {
+            // Manual Refresh now uses a longer cooldown so staff cannot hammer the
+            // shared SuperOps MSP token during prewarm. Background prewarm passes false.
             $cooldownKey = 'superops_dashboard.refresh_cooldown.'.$client->id;
             if (Cache::has($cooldownKey)) {
                 return false;
             }
-            Cache::put($cooldownKey, true, now()->addSeconds(
-                (int) config('services.superops.dashboard_refresh_cooldown_seconds', 60),
-            ));
+            $cooldownSeconds = max(
+                60,
+                (int) config('services.superops.dashboard_manual_refresh_cooldown_seconds', 300),
+            );
+            Cache::put($cooldownKey, true, now()->addSeconds($cooldownSeconds));
+
+            // Leave headroom for in-flight prewarm jobs (typical refresh uses several GraphQL calls).
+            if ($this->api->requestSlotsRemaining() < 15) {
+                Log::warning('SuperOps manual refresh skipped: shared API budget nearly exhausted', [
+                    'client_id' => $client->id,
+                    'slots_remaining' => $this->api->requestSlotsRemaining(),
+                ]);
+
+                return false;
+            }
         }
 
         if (Cache::has('superops_dashboard.refresh_queued.'.$client->id)) {

@@ -51,7 +51,8 @@ class ClientAdminDashboardTest extends TestCase
         $response->assertSee('Open tickets');
         $response->assertDontSee('System health');
         $response->assertDontSee('Refresh now');
-        $response->assertSee('Updates automatically');
+        $response->assertSee('Last updated');
+        $response->assertSee('refreshes automatically in the background');
     }
 
     public function test_client_admin_cannot_queue_superops_refresh(): void
@@ -65,6 +66,23 @@ class ClientAdminDashboardTest extends TestCase
         ]);
 
         $this->actingAs($admin)
+            ->post(route('client-admin.refresh'))
+            ->assertForbidden();
+
+        Bus::assertNothingDispatched();
+    }
+
+    public function test_account_manager_cannot_queue_superops_refresh_from_support_devices(): void
+    {
+        Bus::fake();
+
+        $client = Client::factory()->create(['superops_account_id' => '111']);
+        $am = User::factory()->create([
+            'client_id' => $client->id,
+            'role' => UserRole::AccountManager,
+        ]);
+
+        $this->actingAs($am)
             ->post(route('client-admin.refresh'))
             ->assertForbidden();
 
