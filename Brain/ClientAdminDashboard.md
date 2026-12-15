@@ -48,7 +48,7 @@ All **Dashboard glance** integrations implement `App\Contracts\DashboardFeed` an
 8. Integration Health: add to `FEED_COLUMNS` + `JOB_CLASS_HINT` + `clientRow()` builder (same adaptive `evaluate()` path as SuperOps)  
 9. Unit tests + Brain section  
 
-**Future vendor park (not scheduled):** [usecure](UsecureIntegration.md) - design only; same checklist when deliberately built. Not next step.
+**usecure:** Phase 1 skeleton shipped, optional sold product, `USECURE_ENABLED=false` until vault key + pilot. - [UsecureIntegration.md](UsecureIntegration.md)
 
 **Integration Health is the technician refresh dashboard** (`/admin/integration-health`): Huntress and Dropsuite are full columns next to SuperOps / M365 / Entra - same live poll, orphan clear, stuck/due/aging statuses, and adaptive prewarm.
 
@@ -65,7 +65,7 @@ All **Dashboard glance** integrations implement `App\Contracts\DashboardFeed` an
 
 **Priorities:**  
 - `critical` - SuperOps (always prewarm even when queue deep)  
-- `optional` - Huntress, Dropsuite, M365  
+- `optional` - Huntress, Dropsuite, usecure, M365  
   - **Cold optional** (no snapshot yet for sold/mapped feed): **still queue** when jobs ≥40  
   - **Warm optional** (already has cache, only requeue for age): **skipped** when jobs ≥40  
 
@@ -454,7 +454,7 @@ Cache: `client:{id}:huntress-incidents:v1` (refreshed with `RefreshHuntressSecur
 
 “Linked to them” matches work **email** (or local-part / display name) against subject, summary, body, and extracted emails on the report. Wrong-org IDs return **404**. Regular users cannot refresh the org-wide cache.
 
-Background: `RefreshHuntressSecurityJob` on **`high`** (started/last_result for Integration Health). Prewarm uses adaptive requeue (`PortalFreshnessService`). Smoke: `php artisan portal:probe-security-apis --huntress-org=…` (or `--client=`).
+Background: `RefreshHuntressSecurityJob` on **`high`** (started/last_result for Integration Health). Tries **4** with backoff **60s / 2m / 5m**; **releases** (does not fail the queue row yet) on Huntress HTTP **502/503/504**, connect timeouts, and `cURL error 28`. Exhausted tries still record `last_result.success=false`; Admin → Clients paints **Refresh delayed** (amber) for `status code 503` and other transient upstream noise when last-good cache can still be served. Prewarm uses adaptive requeue (`PortalFreshnessService`). Smoke: `php artisan portal:probe-security-apis --huntress-org=…` (or `--client=`).
 
 ## Microsoft 365 directory (async)
 
@@ -531,7 +531,7 @@ Top five list prefers paid SKUs first, then free.
 | Stale retention | `M365_INSIGHTS_STALE_MINUTES` | 1440 minutes |
 | Manual refresh cooldown | `M365_INSIGHTS_REFRESH_COOLDOWN_SECONDS` | 60 seconds |
 
-Background refresh: `RefreshM365InsightsJob` (`ShouldQueue` + `ShouldBeUnique`). Fails keep last cache as stale. Same queue worker as SuperOps (`high,default` preferred).
+Background refresh: `RefreshM365InsightsJob` (`ShouldQueue` + `ShouldBeUnique`). Fails keep last cache as stale. Same queue worker as SuperOps (`high,default` preferred). Optional Graph extras soft-miss on transient faults so licence inventory still stores: SharePoint usage **502/503/504** or connect timeout; **secureScores** connect timeout / gateway; MFA registration connect timeout / gateway. Hard failures (e.g. `subscribedSkus` down) still fail the job.
 
 After deploy / mapping change: run `php artisan portal:prewarm-client-dashboards` or client **Refresh now** so v2 caches rebuild.
 

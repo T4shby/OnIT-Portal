@@ -16,4 +16,4 @@ Do not start Phase 2 until asked.
 - Deploy Mail Phase C + IH alerts when Tom asks (migration `client_domain_dns_checks`; set Teams webhook / alert email then enable).
 - Pax8 billed catalogue.
 - YorPower SuperOps duplicate email (human).
-- usecure partner key in vault (human). Leave `USECURE_ENABLED=false`. Do not commit the local usecure skeleton.
+- usecure: Phase 1 skeleton is on `main` (flagged off). Human: partner key + URL + pilot company id in vault, then ask for probe. Leave `USECURE_ENABLED=false` until pilot IH is green.

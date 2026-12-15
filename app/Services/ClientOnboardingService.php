@@ -1408,6 +1408,9 @@ class ClientOnboardingService
             'huntress_organization_id' => [
                 'Number after /org/ in the Huntress address bar (/org/123456/). Not the Organization Key and not the Account Key.',
             ],
+            'usecure_company_id' => [
+                'From uService company list for this client under the On IT partner tenant. Leave blank when usecure is not sold.',
+            ],
             'dropsuite_organization_id' => [
                 'Not shown in Dropsuite, and not a UUID. Use Admin → Clients → Dropsuite orgs (imports GET /users, then filter to live clients) or pick from the list on this card.',
                 'Paste the short number only (YorPower is 6182, Finishing Design Services is 11223). An id like 360787-12 is the user id, not this field.',

@@ -289,4 +289,59 @@ class M365InsightsServiceTest extends TestCase
         $this->assertNull($summary->sharePointSiteCount);
         $this->assertTrue($summary->hasData());
     }
+
+    public function test_secure_scores_connection_timeout_is_soft_miss_and_licences_still_store(): void
+    {
+        $client = Client::factory()->create([
+            'entra_tenant_id' => '55555555-5555-5555-5555-555555555555',
+        ]);
+
+        Cache::put('m365_directory.client.'.$client->id, new M365DirectorySnapshot(
+            collect([['type' => 'user']]),
+            collect(),
+            now(),
+        ));
+
+        Http::fake(function (\Illuminate\Http\Client\Request $request) {
+            if (str_contains($request->url(), 'login.microsoftonline.com')) {
+                return Http::response(['access_token' => 'token']);
+            }
+
+            if (str_contains($request->url(), 'subscribedSkus')) {
+                return Http::response([
+                    'value' => [[
+                        'skuId' => 'sku-1',
+                        'skuPartNumber' => 'M365_BUSINESS_PREMIUM',
+                        'consumedUnits' => 4,
+                        'prepaidUnits' => ['enabled' => 6],
+                        'appliesTo' => 'User',
+                        'capabilityStatus' => 'Enabled',
+                    ]],
+                ]);
+            }
+
+            if (str_contains($request->url(), 'secureScores')) {
+                throw new \Illuminate\Http\Client\ConnectionException(
+                    'cURL error 28: Operation timed out after 30004 milliseconds with 0 bytes received'
+                );
+            }
+
+            if (str_contains($request->url(), 'userRegistrationDetails')) {
+                return Http::response(['value' => []], 200);
+            }
+
+            if (str_contains($request->url(), 'getSharePointSiteUsageDetail')) {
+                return Http::response("Site Id,Storage Used (Byte),Storage Allocated (Byte)\n", 200);
+            }
+
+            return Http::response(['value' => []], 200);
+        });
+
+        $summary = (new M365InsightsService(new MicrosoftGraphClient))->refreshAndStore($client);
+
+        $this->assertSame(6, $summary->totalSeatsPurchased);
+        $this->assertSame(4, $summary->totalSeatsAssigned);
+        $this->assertNull($summary->secureScorePct);
+        $this->assertTrue($summary->hasData());
+    }
 }

@@ -118,6 +118,7 @@ class PrewarmClientDashboardsCommand extends Command
             'superops' => app(\App\Services\SuperOps\SuperOpsClientMetricsService::class)->cacheKey($client->id),
             'huntress' => app(\App\Services\Huntress\HuntressClientMetricsService::class)->cacheKey($client->id),
             'dropsuite' => app(\App\Services\Dropsuite\DropsuiteClientMetricsService::class)->cacheKey($client->id),
+            'usecure' => app(\App\Services\Usecure\UsecureClientMetricsService::class)->cacheKey($client->id),
             'm365_insights' => app(\App\Services\M365\M365InsightsService::class)->cacheKey($client->id),
             'm365_directory' => 'm365_directory.meta.'.$client->id,
             default => null,

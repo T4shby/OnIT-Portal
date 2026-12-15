@@ -3,6 +3,7 @@
 namespace App\Services\EntraSync;
 
 use App\Enums\EntraIdentityType;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
@@ -3827,31 +3828,49 @@ class MicrosoftGraphClient
      */
     public function getSecureScoreSummary(string $tenantId): array
     {
-        $response = $this->request($tenantId)
-            ->get('https://graph.microsoft.com/v1.0/security/secureScores', [
-                '$top' => 1,
-                '$orderby' => 'createdDateTime desc',
-                '$select' => 'currentScore,maxScore,createdDateTime',
+        $unavailable = [
+            'score' => null,
+            'max' => null,
+            'percentage' => null,
+            'available' => false,
+            'reason' => 'secure_score_unavailable',
+        ];
+
+        try {
+            $response = $this->request($tenantId)
+                ->get('https://graph.microsoft.com/v1.0/security/secureScores', [
+                    '$top' => 1,
+                    '$orderby' => 'createdDateTime desc',
+                    '$select' => 'currentScore,maxScore,createdDateTime',
+                ]);
+        } catch (ConnectionException $e) {
+            // Graph secureScores regularly hangs overnight; soft-miss so licence
+            // inventory / MFA / SharePoint insights still store for the client.
+            Log::warning('Microsoft Graph secureScores transient failure', [
+                'tenant_id' => $tenantId,
+                'error' => $e->getMessage(),
             ]);
+            $unavailable['reason'] = 'secure_score_transient_error';
+
+            return $unavailable;
+        }
 
         if ($response->status() === 403 || $response->status() === 401) {
-            return [
-                'score' => null,
-                'max' => null,
-                'percentage' => null,
-                'available' => false,
-                'reason' => 'secure_score_permission_missing',
-            ];
+            $unavailable['reason'] = 'secure_score_permission_missing';
+
+            return $unavailable;
         }
 
         if ($response->failed()) {
-            return [
-                'score' => null,
-                'max' => null,
-                'percentage' => null,
-                'available' => false,
-                'reason' => 'secure_score_unavailable',
-            ];
+            if (in_array($response->status(), [502, 503, 504], true)) {
+                Log::warning('Microsoft Graph secureScores transient failure', [
+                    'tenant_id' => $tenantId,
+                    'status' => $response->status(),
+                ]);
+                $unavailable['reason'] = 'secure_score_transient_error';
+            }
+
+            return $unavailable;
         }
 
         $value = $response->json('value') ?? [];
@@ -3913,13 +3932,39 @@ class MicrosoftGraphClient
         ];
 
         do {
-            $response = $this->request($tenantId)->get($url, $query);
+            try {
+                $response = $this->request($tenantId)->get($url, $query);
+            } catch (ConnectionException $e) {
+                Log::warning('Microsoft Graph MFA userRegistrationDetails transient failure', [
+                    'tenant_id' => $tenantId,
+                    'error' => $e->getMessage(),
+                ]);
+
+                return [
+                    'available' => false,
+                    'reason' => 'mfa_transient_error',
+                    'users' => [],
+                ];
+            }
             $query = [];
 
             if ($response->status() === 403 || $response->status() === 401) {
                 return [
                     'available' => false,
                     'reason' => 'mfa_permission_missing',
+                    'users' => [],
+                ];
+            }
+
+            if (in_array($response->status(), [502, 503, 504], true)) {
+                Log::warning('Microsoft Graph MFA userRegistrationDetails transient failure', [
+                    'tenant_id' => $tenantId,
+                    'status' => $response->status(),
+                ]);
+
+                return [
+                    'available' => false,
+                    'reason' => 'mfa_transient_error',
                     'users' => [],
                 ];
             }
@@ -4010,16 +4055,26 @@ class MicrosoftGraphClient
             'site_count' => 0,
         ];
 
-        $response = Http::withToken($this->accessToken($tenantId))
-            ->withHeaders(['Accept' => 'text/csv'])
-            ->timeout(30)
-            ->get("https://graph.microsoft.com/v1.0/reports/getSharePointSiteUsageDetail(period='D7')");
-
-        if ($this->shouldRefreshTokenOnResponse($response)) {
-            $response = Http::withToken($this->accessToken($tenantId, refresh: true))
+        try {
+            $response = Http::withToken($this->accessToken($tenantId))
                 ->withHeaders(['Accept' => 'text/csv'])
                 ->timeout(30)
                 ->get("https://graph.microsoft.com/v1.0/reports/getSharePointSiteUsageDetail(period='D7')");
+
+            if ($this->shouldRefreshTokenOnResponse($response)) {
+                $response = Http::withToken($this->accessToken($tenantId, refresh: true))
+                    ->withHeaders(['Accept' => 'text/csv'])
+                    ->timeout(30)
+                    ->get("https://graph.microsoft.com/v1.0/reports/getSharePointSiteUsageDetail(period='D7')");
+            }
+        } catch (ConnectionException $e) {
+            Log::warning('Microsoft Graph SharePoint usage report transient failure', [
+                'tenant_id' => $tenantId,
+                'error' => $e->getMessage(),
+            ]);
+            $empty['reason'] = 'sharepoint_storage_transient_error';
+
+            return $empty;
         }
 
         if (in_array($response->status(), [401, 403], true)) {

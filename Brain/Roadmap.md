@@ -38,7 +38,7 @@ Ops KPI for sold service feeds: **cold cells → 0**. Prewarm still queues **col
 
 ## Later / optional
 
-- **usecure human-risk feed** - not built. Next action is an On IT partner API key and one company id, then a flagged pilot. Steps: [UsecureIntegration.md](UsecureIntegration.md#next-steps).
+- **usecure human-risk feed** - Phase 1 skeleton shipped (`USECURE_ENABLED=false`). Next action is vault key + pilot company id, then probe and enable. Steps: [UsecureIntegration.md](UsecureIntegration.md#next-steps).
 - PWA install prompt / offline shell (mobile nav shipped 2026-08-18)
 - Public API for AM tools
 - Marketplace-style third-party tiles
@@ -58,7 +58,7 @@ Ops KPI for sold service feeds: **cold cells → 0**. Prewarm still queues **col
 | Want to… | Read |
 |----------|------|
 | How CA / feeds / IH work | [ClientAdminDashboard.md](ClientAdminDashboard.md) |
-| usecure (planned) | [UsecureIntegration.md](UsecureIntegration.md) |
+| usecure (Phase 1 flagged off) | [UsecureIntegration.md](UsecureIntegration.md) |
 | Auth | [Authentication.md](Authentication.md) |
 | Support + SuperOps | [SuperOpsIntegration.md](SuperOpsIntegration.md) |
 | Requirements / stories | [ProductRequirements.md](ProductRequirements.md) |

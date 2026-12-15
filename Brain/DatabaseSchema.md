@@ -4,9 +4,7 @@
 
 ### clients
 
-`id`, `name`, `slug`, `primary_domain` (required on create; main mail domain), `superops_account_id`, `superops_sso_enabled`, `pax8_company_id`, `pax8_sso_enabled`, `dropsuite_organization_id`, `huntress_organization_id`, `entra_tenant_id`, `entra_group_id`, `entra_superops_app_id` (customer SCIM **Application (client) ID** - Entra ID Free assignment), `entra_superops_sso_app_id` (customer Client SSO **Application (client) ID** - Entra ID Free requester login assignment), `entra_sync_enabled`, `entra_synced_at`, `onboarding_checklist` (JSON), `gdap_snapshot` (JSON, last GDAP audit: status, blocks_connect, approval link, relationship id - staff only, see [Gdap.md](Gdap.md)), `product_entitlements` (JSON: entitled flags per catalog key - services `superops`/`m365`/`huntress`/`dropsuite` + licence vendors e.g. `pax8`; planned `usecure` when shipped), `is_active`, timestamps
-
-**Planned (not migrated):** `usecure_company_id` - see [UsecureIntegration.md](UsecureIntegration.md).
+`id`, `name`, `slug`, `primary_domain` (required on create; main mail domain), `superops_account_id`, `superops_sso_enabled`, `pax8_company_id`, `pax8_sso_enabled`, `dropsuite_organization_id`, `huntress_organization_id`, `usecure_company_id` (optional sold product; see [UsecureIntegration.md](UsecureIntegration.md)), `entra_tenant_id`, `entra_group_id`, `entra_superops_app_id` (customer SCIM **Application (client) ID** - Entra ID Free assignment), `entra_superops_sso_app_id` (customer Client SSO **Application (client) ID** - Entra ID Free requester login assignment), `entra_sync_enabled`, `entra_synced_at`, `onboarding_checklist` (JSON), `gdap_snapshot` (JSON, last GDAP audit: status, blocks_connect, approval link, relationship id - staff only, see [Gdap.md](Gdap.md)), `product_entitlements` (JSON: entitled flags per catalog key - services `superops`/`m365`/`huntress`/`dropsuite`/`usecure` + licence vendors e.g. `pax8`), `is_active`, timestamps
 
 ### client_domains
 

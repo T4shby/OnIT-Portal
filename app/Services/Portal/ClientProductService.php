@@ -33,6 +33,8 @@ class ClientProductService
 
     public const KEY_DROPSUITE = 'dropsuite';
 
+    public const KEY_USECURE = 'usecure';
+
     public const KEY_PAX8 = 'pax8';
 
     /** @var list<string> */
@@ -41,6 +43,7 @@ class ClientProductService
         self::KEY_M365,
         self::KEY_HUNTRESS,
         self::KEY_DROPSUITE,
+        self::KEY_USECURE,
         self::KEY_PAX8,
     ];
 
@@ -109,7 +112,16 @@ class ClientProductService
                 'toggle_label' => 'Sold to this client',
                 'form_partial' => 'admin.clients.products._dropsuite',
             ],
-            // Licence vendors - not MSP “products”; where the client buys cloud licences.
+            self::KEY_USECURE => [
+                'kind' => self::KIND_SERVICE,
+                'label' => 'Human risk (usecure)',
+                'list_label' => 'usecure',
+                'short' => 'U',
+                'mapping_hint' => 'Company id from the On IT uService company list for this client.',
+                'toggle_label' => 'Sold to this client',
+                'form_partial' => 'admin.clients.products._usecure',
+            ],
+            // Licence vendors - not MSP "products"; where the client buys cloud licences.
             self::KEY_PAX8 => [
                 'kind' => self::KIND_LICENCE_VENDOR,
                 'label' => 'Pax8',
@@ -195,6 +207,7 @@ class ClientProductService
             self::KEY_M365 => filled($client->entra_tenant_id),
             self::KEY_HUNTRESS => filled($client->huntress_organization_id),
             self::KEY_DROPSUITE => filled($client->dropsuite_organization_id),
+            self::KEY_USECURE => filled($client->usecure_company_id),
             self::KEY_PAX8 => filled($client->pax8_company_id),
             default => false,
         };
@@ -215,6 +228,10 @@ class ClientProductService
             self::KEY_DROPSUITE => (bool) config('services.dropsuite.enabled')
                 && filled(config('services.dropsuite.reseller_token'))
                 && filled(config('services.dropsuite.auth_token')),
+            self::KEY_USECURE => (bool) config('services.usecure.enabled')
+                && filled(config('services.usecure.api_url'))
+                && filled(config('services.usecure.api_key'))
+                && filled(config('services.usecure.summary_query')),
             self::KEY_PAX8 => (bool) config('services.pax8.enabled', true),
             default => false,
         };
@@ -507,6 +524,7 @@ class ClientProductService
             self::KEY_SUPEROPS => 'superops_dashboard.last_result.'.$client->id,
             self::KEY_HUNTRESS => 'huntress_security.last_result.'.$client->id,
             self::KEY_DROPSUITE => 'dropsuite_backup.last_result.'.$client->id,
+            self::KEY_USECURE => 'usecure_metrics.last_result.'.$client->id,
             self::KEY_M365 => 'm365_insights.last_result.'.$client->id,
             default => null,
         };
@@ -547,6 +565,7 @@ class ClientProductService
             self::KEY_SUPEROPS => 'superops_dashboard.last_result.'.$client->id,
             self::KEY_HUNTRESS => 'huntress_security.last_result.'.$client->id,
             self::KEY_DROPSUITE => 'dropsuite_backup.last_result.'.$client->id,
+            self::KEY_USECURE => 'usecure_metrics.last_result.'.$client->id,
             self::KEY_M365 => 'm365_insights.last_result.'.$client->id,
             default => null,
         };
@@ -588,11 +607,17 @@ class ClientProductService
         return str_contains($error, 'rate_limit')
             || str_contains($error, 'internal server error')
             || str_contains($error, 'bad gateway')
+            || str_contains($error, 'service unavailable')
             || str_contains($error, 'http 502')
             || str_contains($error, 'http 503')
             || str_contains($error, 'http 504')
+            // Laravel Http RequestException: "HTTP request returned status code 503: ..."
+            || str_contains($error, 'status code 502')
+            || str_contains($error, 'status code 503')
+            || str_contains($error, 'status code 504')
             || str_contains($error, 'timed out')
             || str_contains($error, 'timeout')
+            || str_contains($error, 'curl error 28')
             || str_contains($error, 'local throttle');
     }
 

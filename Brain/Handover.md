@@ -17,7 +17,7 @@ It shows each customer their own tickets, devices, Microsoft 365 directory, Hunt
 | Huntress | Security cases |
 | Dropsuite | Mailbox backups |
 | Pax8 | Launch link into the partner portal. A saved company id is the link |
-| usecure | Human-risk feed. Designed, not live |
+| usecure | Human-risk feed. Phase 1 skeleton on `main`, `USECURE_ENABLED=false` until vault key + pilot |
 
 Technicians do every customer-tenant setup themselves with GDAP. Customers are not sent setup links.
 
@@ -54,7 +54,7 @@ Checked 14 October 2026. The queue was empty and `failed_jobs` was empty. A 3R S
 
 1. **Fill empty main domains:** Edit Client → **Import from Microsoft**, or run `portal:sync-entra-mail-domains --empty-primary-only` on the server.
 2. **YorPower, in SuperOps (client 10).** Many requesters share M365 primaries - full address list in [ServerOpsLog.md](ServerOpsLog.md) 21 Oct entry. Keep each address on the correct person; clear it from the other. Skip warnings are once/day until cleared. See [AccessAndSync.md](AccessAndSync.md).
-3. **usecure.** Put the partner API key, API URL, and one company id in the team password vault. Do not paste them into chat or git. Then ask for a probe. Steps: [UsecureIntegration.md](UsecureIntegration.md#next-steps). Leave `USECURE_ENABLED=false` until that probe is green.
+3. **usecure.** Phase 1 code is ready (sold tick + company id + feed/IH). Put the partner API key, API URL, and one pilot company id in the team password vault. Do not paste them into chat or git. Then ask for `portal:probe-usecure`. Leave `USECURE_ENABLED=false` until the pilot IH cell is green. Steps: [UsecureIntegration.md](UsecureIntegration.md#next-steps).
 4. **CoPilot Ready secrets,** if not already done. Rotate both Microsoft app secrets and save them on `https://copilotready.onit.ltd/microsoft`. Noted in [ServerOpsLog.md](ServerOpsLog.md).
 5. **Mail Phase C + IH alert hook** are **live** (`ee7456c`). Enable alerts only after Teams webhook (or alert email) is set in production `.env`. Demo script: [ColleagueDemo.md](ColleagueDemo.md).
 6. MFA inventory is on Staff Admin **and** Client Admin (Services → MFA methods). Ask when you want Phase 2 (stored findings / campaigns) - [PasskeyMfaMigration.md](PasskeyMfaMigration.md).
@@ -62,9 +62,8 @@ Checked 14 October 2026. The queue was empty and `failed_jobs` was empty. A 3R S
 
 ## Do not do these
 
-- Do not commit or deploy the local usecure skeleton that may be sitting uncommitted in a working tree. It is not on `main`. Shipping it would add a column and screens before a key exists.
 - Do not turn `GDAP_ENABLED` off to "hide" the strip. It is already true in production. Connect is gated when the snapshot says the relationship is not ready.
-- Do not enable usecure on production.
+- Do not set `USECURE_ENABLED=true` on production until the vault key exists and the pilot client IH cell is green.
 - Do not `cache:clear` on a routine deploy. It wipes dashboard snapshots.
 - Do not verify `superops.ai` on a customer tenant.
 - Do not use Unicode dashes. Use ASCII hyphen-minus.
@@ -88,8 +87,8 @@ Paste this into a new chat:
 ```
 Read Brain/Handover.md, then Brain/README.md, before changing anything.
 This is On IT Portal, Laravel 11, production branch main, live at https://app.onit.ltd.
-Continue from the handover. Do not enable usecure. Do not commit any uncommitted usecure files unless I say the partner key is in the vault and I ask you to probe it.
+Continue from the handover. Do not enable usecure on production until I confirm the vault key and ask for a probe/pilot.
 ASCII hyphens only. Update Brain in the same turn as any code change.
-The two open human tasks are the YorPower SuperOps email clash and the usecure partner key.
-The next approved task is in Brain/NEXT_TASK.md (mail domains + DNS). Do not start Phase B until Phase A is done and I ask.
+The two open human tasks are the YorPower SuperOps email clash and the usecure partner key in the vault.
+The next approved task is in Brain/NEXT_TASK.md. Do not start it until I ask.
 ```

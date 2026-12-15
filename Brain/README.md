@@ -54,7 +54,7 @@ Read these documents before changing application code. **Update Brain for every 
 | [Roadmap.md](Roadmap.md) | Phased future work |
 | [ClientAdminDashboard.md](ClientAdminDashboard.md) | **Client Admin roles, SuperOps/Huntress metrics, async M365 directory and insights** |
 | [UIOverhaul.md](UIOverhaul.md) | Client glance + Reports UI (merged to `main` 2026-08-18) |
-| [UsecureIntegration.md](UsecureIntegration.md) | **usecure - API confirmed, not built** (blocked on an On IT partner API key) |
+| [UsecureIntegration.md](UsecureIntegration.md) | **usecure - Phase 1 skeleton shipped, flagged off** (blocked on vault key + pilot) |
 
 ## Implementation Map
 
@@ -81,7 +81,7 @@ Read these documents before changing application code. **Update Brain for every 
 | M365 insights (async) | `M365InsightsService`, `RefreshM365InsightsJob` |
 | Activity logs | `ActivityLogService`, `ActivityLog` (`MassPrunable`), Admin `/admin/activity-logs`, nightly `model:prune` - [DatabaseSchema.md](DatabaseSchema.md) |
 | Client roles | `App\Enums\UserRole`, `User` capability helpers, gates in `AuthServiceProvider` |
-| usecure (planned) | Not implemented - [UsecureIntegration.md](UsecureIntegration.md); clone Huntress/Dropsuite when keys land |
+| usecure | Optional sold feed; Phase 1 on `main` with `USECURE_ENABLED=false` - [UsecureIntegration.md](UsecureIntegration.md) |
 
 ## Change Protocol
 
@@ -94,6 +94,9 @@ Read these documents before changing application code. **Update Brain for every 
 
 | Date | Change |
 |---|---|
+| 2026-12-15 | Cleared production `failed_jobs` (5291→0). Huntress refresh releases on 502/503/504/timeout; Graph `secureScores`/SharePoint/MFA connection timeouts soft-miss; `status code 503` paints amber. - [ServerOpsLog.md](ServerOpsLog.md), [ClientAdminDashboard.md](ClientAdminDashboard.md) |
+| 2026-12-15 | Production log review: `failed_jobs` backlog (~5.3k) is mostly historic Dropsuite 404 + 12 Dec Huntress 503s; today queue healthy with SuperOps per-asset ISE noise and occasional M365 `secureScores` timeouts. - [ServerOpsLog.md](ServerOpsLog.md) |
+| 2026-12-10 | usecure Phase 1 skeleton: optional sold product (`KEY_USECURE`), `usecure_company_id`, feed/job/IH/admin/client UI, probe command, tests. Leave `USECURE_ENABLED=false` until vault key + pilot. - [UsecureIntegration.md](UsecureIntegration.md) |
 | 2026-12-08 | SuperOps shared-token isolation: portal-wide GraphQL throttle, SuperAdmin-only manual refresh with 5m cooldown, clearer customer last-updated copy, transient failures do not paint Clients chips red when cache is fresh. - [ClientAdminDashboard.md](ClientAdminDashboard.md) |
 | 2026-12-03 | SuperOps dashboard job: spaced retries + release on `rate_limit_exceeded`. M365 SharePoint usage soft-fails on Graph 502/503/504 so the rest of insights still stores. - [ClientAdminDashboard.md](ClientAdminDashboard.md) |
 | 2026-11-30 | GDAP management overhaul: replaced 8-role auto-creating audit with "OnIT - Standard GDAP" (11 verified roles, `GDAPEngineers`), read-only sync, `gdap_relationships` + `gdap_audit_logs` tables, cross-client `/admin/gdap` overview + per-client `/admin/clients/{client}/gdap` detail, explicit SuperAdmin `manage-gdap` actions (assign groups, create/renew, email approval link), 3-hourly approval poller with auto-assignment, X.509 certificate auth (`client_assertion` JWT with temporary secret fallback), and hard Global Administrator rejection. See [Gdap.md](Gdap.md). |

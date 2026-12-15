@@ -210,4 +210,33 @@ class HuntressClientMetricsServiceTest extends TestCase
         $this->assertSame(1, $summary->edrIsolatedAgents);
         $this->assertTrue($summary->available);
     }
+
+    public function test_job_releases_on_503_when_attempts_remain(): void
+    {
+        $client = Client::factory()->create(['huntress_organization_id' => 'org-42']);
+
+        Http::fake([
+            'https://api.huntress.io/v1/organizations/org-42' => Http::response('<html>503</html>', 503),
+        ]);
+
+        $job = \Mockery::mock(\App\Jobs\RefreshHuntressSecurityJob::class)->makePartial();
+        $job->__construct($client->id);
+        $job->shouldReceive('attempts')->andReturn(1);
+        $job->shouldReceive('release')->once()->with(60);
+
+        $job->handle(app(HuntressClientMetricsService::class));
+
+        $result = Cache::get('huntress_security.last_result.'.$client->id);
+        $this->assertIsArray($result);
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('503', (string) $result['error']);
+    }
+
+    public function test_job_backoff_spaces_retries_for_huntress_gateway_blips(): void
+    {
+        $job = new \App\Jobs\RefreshHuntressSecurityJob(1);
+
+        $this->assertSame([60, 120, 300], $job->backoff());
+        $this->assertSame(4, $job->tries);
+    }
 }

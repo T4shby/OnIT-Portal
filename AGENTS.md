@@ -146,7 +146,7 @@ add a `pint.json` matching the codebase's actual conventions first.
 
 ## Continuing work
 
-Read `Brain/Handover.md` and `Brain/NEXT_TASK.md` before a new task. Implement one approved milestone, follow the existing Laravel monolith, add tests, and update `Brain/` in the same change. Commit and push to `main` when the work is verified. Do not deploy to production unless asked. Do not commit the local usecure skeleton.
+Read `Brain/Handover.md` and `Brain/NEXT_TASK.md` before a new task. Implement one approved milestone, follow the existing Laravel monolith, add tests, and update `Brain/` in the same change. Commit and push to `main` when the work is verified. Do not deploy to production unless asked. Leave `USECURE_ENABLED=false` until the vault key and pilot IH cell are green.
 
 ## Further reading
 

@@ -14,7 +14,7 @@ class RefreshHuntressSecurityJob implements ShouldQueue, ShouldBeUnique
 {
     use Queueable;
 
-    public int $tries = 3;
+    public int $tries = 4;
 
     public int $timeout = 120;
 
@@ -28,6 +28,16 @@ class RefreshHuntressSecurityJob implements ShouldQueue, ShouldBeUnique
     public function uniqueId(): string
     {
         return (string) $this->clientId;
+    }
+
+    /**
+     * Space retries so a Huntress gateway blip can clear between attempts.
+     *
+     * @return list<int>
+     */
+    public function backoff(): array
+    {
+        return [60, 120, 300];
     }
 
     public function handle(HuntressClientMetricsService $metrics): void
@@ -53,17 +63,30 @@ class RefreshHuntressSecurityJob implements ShouldQueue, ShouldBeUnique
                 'finished_at' => now()->toIso8601String(),
             ], now()->addDay());
         } catch (\Throwable $e) {
-            Log::error('Background Huntress security refresh failed', [
-                'client_id' => $client->id,
-                'error' => $e->getMessage(),
-            ]);
-
             Cache::put('huntress_security.last_result.'.$client->id, [
                 'success' => false,
                 'error' => $e->getMessage(),
                 'duration_ms' => (int) round((microtime(true) - $started) * 1000),
                 'finished_at' => now()->toIso8601String(),
             ], now()->addDay());
+
+            if ($this->isTransientUpstreamFailure($e) && $this->attempts() < $this->tries) {
+                $delay = max(60, 60 * $this->attempts());
+                Log::warning('Background Huntress security refresh transient failure; releasing for retry', [
+                    'client_id' => $client->id,
+                    'attempt' => $this->attempts(),
+                    'release_after_seconds' => $delay,
+                    'error' => $e->getMessage(),
+                ]);
+                $this->release($delay);
+
+                return;
+            }
+
+            Log::error('Background Huntress security refresh failed', [
+                'client_id' => $client->id,
+                'error' => $e->getMessage(),
+            ]);
 
             throw $e;
         } finally {
@@ -76,5 +99,19 @@ class RefreshHuntressSecurityJob implements ShouldQueue, ShouldBeUnique
     {
         Cache::forget('huntress_security.refresh_queued.'.$this->clientId);
         Cache::forget('huntress_security.refresh_started.'.$this->clientId);
+    }
+
+    private function isTransientUpstreamFailure(\Throwable $e): bool
+    {
+        $message = strtolower($e->getMessage());
+
+        return str_contains($message, 'status code 502')
+            || str_contains($message, 'status code 503')
+            || str_contains($message, 'status code 504')
+            || str_contains($message, 'bad gateway')
+            || str_contains($message, 'service unavailable')
+            || str_contains($message, 'timed out')
+            || str_contains($message, 'timeout')
+            || str_contains($message, 'curl error 28');
     }
 }

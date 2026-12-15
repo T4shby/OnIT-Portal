@@ -8,6 +8,7 @@ use App\Services\Portal\Feeds\HuntressDashboardFeed;
 use App\Services\Portal\Feeds\M365DirectoryDashboardFeed;
 use App\Services\Portal\Feeds\M365InsightsDashboardFeed;
 use App\Services\Portal\Feeds\SuperOpsDashboardFeed;
+use App\Services\Portal\Feeds\UsecureDashboardFeed;
 use Tests\TestCase;
 
 class DashboardFeedRegistryTest extends TestCase
@@ -21,6 +22,7 @@ class DashboardFeedRegistryTest extends TestCase
             'superops',
             'huntress',
             'dropsuite',
+            'usecure',
             'm365_insights',
             'm365_directory',
         ], $keys);
@@ -29,7 +31,7 @@ class DashboardFeedRegistryTest extends TestCase
         $this->assertSame(['superops'], $critical);
 
         $tiles = array_map(fn ($f) => $f->key(), $registry->overviewTiles());
-        $this->assertSame(['superops', 'huntress', 'dropsuite', 'm365_insights'], $tiles);
+        $this->assertSame(['superops', 'huntress', 'dropsuite', 'usecure', 'm365_insights'], $tiles);
         $this->assertNotContains('m365_directory', $tiles);
     }
 
@@ -38,6 +40,7 @@ class DashboardFeedRegistryTest extends TestCase
         $this->assertInstanceOf(SuperOpsDashboardFeed::class, app(SuperOpsDashboardFeed::class));
         $this->assertInstanceOf(HuntressDashboardFeed::class, app(HuntressDashboardFeed::class));
         $this->assertInstanceOf(DropsuiteDashboardFeed::class, app(DropsuiteDashboardFeed::class));
+        $this->assertInstanceOf(UsecureDashboardFeed::class, app(UsecureDashboardFeed::class));
         $this->assertInstanceOf(M365InsightsDashboardFeed::class, app(M365InsightsDashboardFeed::class));
         $this->assertInstanceOf(M365DirectoryDashboardFeed::class, app(M365DirectoryDashboardFeed::class));
     }

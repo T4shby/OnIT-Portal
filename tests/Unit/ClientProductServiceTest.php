@@ -78,7 +78,7 @@ class ClientProductServiceTest extends TestCase
 
         $client = Client::factory()->create();
         $this->assertSame(
-            ['SuperOps', 'M365', 'Huntress', 'Dropsuite'],
+            ['SuperOps', 'M365', 'Huntress', 'Dropsuite', 'usecure'],
             array_column($svc->serviceMatrixForClient($client), 'list_label'),
         );
         $this->assertSame(
@@ -182,5 +182,33 @@ class ClientProductServiceTest extends TestCase
         $this->assertSame(ClientProductService::STATUS_DEGRADED, $svc->status($client, 'superops'));
         $this->assertSame('amber', $svc->statusColour($svc->status($client, 'superops')));
         $this->assertSame('Refresh delayed', $svc->statusLabel($svc->status($client, 'superops')));
+    }
+
+    public function test_huntress_status_code_503_failure_is_amber_not_red(): void
+    {
+        config([
+            'services.huntress.enabled' => true,
+            'services.huntress.api_key' => 'key',
+            'services.huntress.api_secret' => 'secret',
+        ]);
+
+        $client = Client::factory()->create([
+            'huntress_organization_id' => 'org-42',
+            'product_entitlements' => [
+                'huntress' => ['entitled' => true],
+            ],
+        ]);
+
+        Cache::put('huntress_security.last_result.'.$client->id, [
+            'success' => false,
+            'error' => 'HTTP request returned status code 503: <html>service unavailable</html>',
+            'finished_at' => now()->toIso8601String(),
+        ], now()->addDay());
+
+        $svc = app(ClientProductService::class);
+
+        $this->assertSame(ClientProductService::STATUS_DEGRADED, $svc->status($client, 'huntress'));
+        $this->assertSame('amber', $svc->statusColour($svc->status($client, 'huntress')));
+        $this->assertSame('Refresh delayed', $svc->statusLabel($svc->status($client, 'huntress')));
     }
 }

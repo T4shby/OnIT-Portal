@@ -34,6 +34,7 @@ class ClientExternalMappingTest extends TestCase
             'superops account' => ['superops_account_id', '3425667307281944576'],
             'huntress org' => ['huntress_organization_id', '4242'],
             'dropsuite org' => ['dropsuite_organization_id', '6182'],
+            'usecure company' => ['usecure_company_id', 'usecure-co-1'],
             'pax8 company' => ['pax8_company_id', 'pax8-co-1'],
             'entra tenant' => ['entra_tenant_id', self::TENANT],
         ];

@@ -1337,7 +1337,7 @@ class IntegrationHealthService
         } elseif ($pastClientWindow) {
             $status = 'aging';
             $detail = $processHint.' · past '.$clientWindowMinutes.'m client window ('.$ageRounded.'m ago)';
-        } elseif ($dueForRequeue && in_array($key, ['superops', 'huntress', 'dropsuite', 'm365_directory', 'm365_insights'], true)) {
+        } elseif ($dueForRequeue && in_array($key, ['superops', 'huntress', 'dropsuite', 'usecure', 'm365_directory', 'm365_insights'], true)) {
             // Between requeue threshold and client window - will enqueue on next prewarm.
             $status = 'due';
             $detail = $processHint.' · requeue threshold '.$requeueAfterMinutes.'m hit (age '.$ageRounded.'m)'

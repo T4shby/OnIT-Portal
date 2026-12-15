@@ -4,7 +4,7 @@ Production hosting on Plesk/Ubuntu. For local Windows development, see [LocalDev
 
 **Generic / multi-project deployer:** use repository root [`DEPLOYMENT_HANDOFF.md`](../DEPLOYMENT_HANDOFF.md) (framework, commands, env, workers, health). This file remains the **Plesk host** runbook.
 
-**Security env (post 2026-11-10 remediation):** prefer `LOG_STACK=daily`, consider `SESSION_ENCRYPT=true`, and set `TRUSTED_PROXIES` to the nginx/Plesk upstream CIDRs when known (default `*` remains for single-box Plesk). Do not deploy a dirty usecure worktree.
+**Security env (post 2026-11-10 remediation):** prefer `LOG_STACK=daily`, consider `SESSION_ENCRYPT=true`, and set `TRUSTED_PROXIES` to the nginx/Plesk upstream CIDRs when known (default `*` remains for single-box Plesk). usecure Phase 1 may ship with `USECURE_ENABLED=false`; do not flip enabled until the vault key and pilot are green ([UsecureIntegration.md](UsecureIntegration.md)).
 
 ## Target Environment
 
@@ -149,6 +149,14 @@ DROPSUITE_AUTH_TOKEN=
 # php artisan portal:probe-security-apis --dropsuite-org=ORG_ID
 # then map clients.dropsuite_organization_id (Admin → Clients).
 # Access token must authorize GET /api/users or GET /api/accounts (reseller alone only satisfies GET /api/status).
+
+# usecure (optional sold product). Leave ENABLED=false until vault key + pilot IH green.
+USECURE_ENABLED=false
+USECURE_API_URL=
+USECURE_API_KEY=
+USECURE_SUMMARY_QUERY=
+# After vault values: portal:probe-usecure, set SUMMARY_QUERY from field names,
+# map clients.usecure_company_id, then ENABLE only for the pilot. See UsecureIntegration.md.
 
 PAX8_SSO_ENABLED=true
 PAX8_PARTNER_PORTAL_URL=https://app.pax8.com

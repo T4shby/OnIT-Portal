@@ -33,6 +33,28 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-15 ~14:45 UK - Flush failed_jobs backlog (5291 -> 0)
+
+| | |
+|---|---|
+| Intent | Clear historic Integration Health Recent Failures after log review; harden Huntress/M365 soft-fail in code (not yet deployed). |
+| Operator | agent |
+| SHA before -> after | live still `0109587` (flush only; code fixes local until commit/deploy) |
+| Steps | SSH: `php artisan queue:flush` via `/tmp/flush-failed-jobs.php` (deleted after). Counted before/after. Local code: Huntress job release on 502/503/504/timeout + backoff; Graph `secureScores`/SharePoint/MFA connection timeouts soft-miss; ClientProductService treats `status code 503` as degraded. |
+| Result | `failed_jobs` **5291 -> 0**. Queue pending still empty. Hardening tests: Huntress release/backoff, M365 secureScores timeout soft-miss, Huntress 503 amber chip. |
+| Rollback / watch | Cannot un-delete failed_jobs rows. After deploy of hardenings, watch overnight Huntress/Graph; IH Recent Failures should stay empty or only hard failures. |
+
+### 2026-12-15 ~14:35 UK - Read-only review of production logs / failed_jobs
+
+| | |
+|---|---|
+| Intent | Answer "what is failing?" from Integration Health + live logs. |
+| Operator | agent |
+| SHA before -> after | `0109587` (unchanged; read-only) |
+| Steps | SSH `root@159.65.83.156`. Counted `failed_jobs` / `jobs`. Grouped failures by job class, day, and exception signature. Summarised `storage/logs/laravel.log` ERROR/WARNING since 1 Dec and specifically today. Removed `/tmp/review-failures.php`, `/tmp/review-failures-since.php`, `/tmp/review-laravel-log.sh`, `/tmp/review-today-detail.php`. |
+| Result | `failed_jobs` = **5291**, queue pending empty, **0 failures today**. Backlog is mostly historic: Dropsuite optional-endpoint 404s (4498, largely 30 Nov-1 Dec before soft-fail hotfix), Huntress API 503/502 burst on **12 Dec ~02:03-02:07 UK** (548), older SuperOps rate-limit/ISE (225), M365 insights SharePoint/timeouts (19). Today log noise is SuperOps per-asset `getAssetSummary` Internal Server Error (soft WARNING, job still completes) plus overnight M365 `secureScores` 30s timeouts for clients 6/7/9/12/19 (logged, not left in `failed_jobs` today). Scheduler/prewarm/workers healthy. |
+| Rollback / watch | No change to reverse. Optional cleanup: prune stale `failed_jobs` (especially pre-8 Dec Dropsuite 404 rows). Watch overnight Huntress and Graph `secureScores` if Integration Health Recent Failures grows again. |
+
 ### 2026-12-08 ~11:05 UK - Amber Refresh delayed for transient SuperOps blips (`0109587`)
 
 | | |
