@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-15 ~16:00 UK - Deploy glance activity tabs + Cybersecurity Training polish (`480ce51`)
+
+| | |
+|---|---|
+| Intent | Fix activity Today/This week/This month tabs; roomier 3-col service tiles; rename Human risk to Cybersecurity Training; fill not-sold Add-on tiles with pitch copy. |
+| Operator | agent |
+| SHA before -> after | `b01681e` -> `480ce51` |
+| Steps | Pushed `480ce51`. SSH: bare fetch `main`, `git archive` into live path, chown, composer (no-op), migrate (no-op), route/config/view clear, PortalLinkSeeder, optimize, chown storage/bootstrap/cache, reload `plesk-php84-fpm`. Verified live markers + `/up` 200. Removed `/tmp/deploy-480ce51.sh`. |
+| Result | Success. Live `.deployed-commit` = `480ce51`. |
+| Rollback / watch | Redeploy `b01681e`. Hard-refresh client home: activity tabs filter calendar ranges; Cybersecurity Training tile; Add-on cards show full pitch text; cards not five-wide squashed. |
+
 ### 2026-12-15 ~15:45 UK - Deploy glance layout + SLA pause (`b01681e`)
 
 | | |
