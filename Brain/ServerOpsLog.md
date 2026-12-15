@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-15 ~16:55 UK - Deploy orange activity section label (`f07b108`)
+
+| | |
+|---|---|
+| Intent | Match “What we have done for you” to orange `glance-label` style used by Your portals / Your services. |
+| Operator | agent |
+| SHA before -> after | `6faaa8f` -> `f07b108` |
+| Steps | Pushed `f07b108`. SSH: bare fetch, archive, view clear, optimize, reload `plesk-php84-fpm`. `/up` 200. |
+| Result | Success. Live `.deployed-commit` = `f07b108`. |
+| Rollback / watch | Redeploy `6faaa8f`. Hard-refresh dashboard - activity heading should be orange uppercase like Your portals. |
+
 ### 2026-12-15 ~16:50 UK - Deploy activity title HTML/email cleanup (`6faaa8f`)
 
 | | |
