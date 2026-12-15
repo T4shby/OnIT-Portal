@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-15 ~16:15 UK - Deploy SCIM IH “Not checked” fix (`9383b6d`)
+
+| | |
+|---|---|
+| Intent | Stop Integration Health SuperOps SCIM showing permanent “Not checked” for clients that already Applied SCIM; store Graph health after Apply/repair; cold cells queue warm job → Checking. |
+| Operator | agent |
+| SHA before -> after | `bbe3295` -> `9383b6d` |
+| Steps | Pushed `9383b6d`. SSH: bare fetch `main`, archive, chown, composer (no-op), migrate (no-op), route/config/view clear, PortalLinkSeeder, optimize, chown storage/bootstrap/cache, reload `plesk-php84-fpm`. Verified markers + `/up` 200. Removed `/tmp/deploy-9383b6d.sh`. |
+| Result | Success. Live `.deployed-commit` = `9383b6d`. |
+| Rollback / watch | Redeploy `bbe3295`. Hard-refresh IH: cold SCIM cells say Checking then fill within ~1m if queue workers are healthy (WORKER LAG on the page will delay that). |
+
 ### 2026-12-15 ~16:05 UK - Deploy Portal Users nav rename (`bbe3295`)
 
 | | |
