@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-15 ~16:35 UK - Deploy glance width / activity tabs / Services nav (`00a9c97`)
+
+| | |
+|---|---|
+| Intent | Full-width client home; replace Alpine activity filters with server-rendered + vanilla JS; stop Services dropdown sticking open (`x-if` + `@click.outside`). |
+| Operator | agent |
+| SHA before -> after | `9383b6d` -> `00a9c97` |
+| Steps | Pushed `00a9c97`. SSH: bare fetch `main`, archive, chown, composer (no-op), migrate (no-op), route/config/view clear, PortalLinkSeeder, optimize, chown storage/bootstrap/cache, reload `plesk-php84-fpm`. Verified markers + `/up` 200. Removed `/tmp/deploy-00a9c97.sh`. |
+| Result | Success. Live `.deployed-commit` = `00a9c97`. |
+| Rollback / watch | Redeploy `9383b6d`. Hard-refresh dashboard: no stuck Services menu; activity Today/Week/Month clickable with rows when cache has events; page uses full main width. |
+
 ### 2026-12-15 ~16:15 UK - Deploy SCIM IH “Not checked” fix (`9383b6d`)
 
 | | |
