@@ -116,9 +116,14 @@
 @endphp
 
 {{-- Client home: On IT chrome, live numbers only --}}
-<x-app-layout title="Dashboard" content-class="max-w-[90rem]">
+<x-app-layout title="Dashboard" content-class="max-w-none">
 <style>
-    .glance { color: #fff; }
+    /* Use the full main column - do not rely on Tailwind arbitrary max-width surviving deploy. */
+    .portal-main-inner.max-w-none {
+        max-width: none !important;
+        width: 100%;
+    }
+    .glance { color: #fff; max-width: 100%; }
     .glance-label { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #FF7000; font-family: 'Barlow Condensed', sans-serif; }
     .glance-muted { color: rgba(255,255,255,.65); }
     .glance-activity-badge {

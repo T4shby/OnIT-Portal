@@ -57,7 +57,8 @@ class GlanceDashboardActivityTest extends TestCase
             ->assertSee('This month')
             ->assertSee('We isolated a device')
             ->assertSee('Completed')
-            ->assertSee('onitActivityTimeline', false);
+            ->assertSee('data-range-btn', false)
+            ->assertSee('onit-activity', false);
     }
 
     public function test_client_home_hides_sla_target_scare_copy_while_paused(): void

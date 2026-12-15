@@ -171,7 +171,8 @@ Do **not** use Tailwind `flex` / `lg:flex-row` / `w-full` for the 1c rail+main s
 
 | Date | Note |
 |------|------|
-| 2026-12-15 | Glance polish: 3-column roomier service tiles; usecure titled **Cybersecurity Training**; not-sold Add-on tiles fill the square with pitch copy; activity tabs use calendar Today / This week / This month (Alpine window function, no weekday filter). |
+| 2026-12-15 | Glance: full-width main (`max-w-none`); activity feed vanilla JS (server-rendered rows + tab filters); Services dropdown uses Alpine `x-if` + `@click.outside` so it cannot stick open. |
+| 2026-12-15 | Glance polish: 3-column roomier service tiles; usecure titled **Cybersecurity Training**; not-sold Add-on tiles fill the square with pitch copy; activity tabs use calendar Today / This week / This month. |
 | 2026-12-15 | Glance layout: equal-height service tiles, multi-column grid, activity + portals side-by-side; usecure column for all customers (Add-on when not sold). |
 | 2026-12-15 | Pause client-facing SLA targets only (`SHOW_SLA_TARGETS = false`). Activity feed stays; default range = this month with auto non-empty pick. |
 | 2026-11-03 | Glance tickets closed + SLA use calendar MTD (not rolling 30d). Last-month compare uses previous calendar month from the live SuperOps feed when present. |

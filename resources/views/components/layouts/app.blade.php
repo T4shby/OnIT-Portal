@@ -93,10 +93,10 @@
 
                         <div class="relative" @click.outside="userOpen = false">
                             <button type="button"
-                                    @click="userOpen = !userOpen; menuOpen = false"
+                                    @click="userOpen = !userOpen; menuOpen = false; servicesOpen = false"
                                     class="portal-avatar"
                                     aria-label="Account menu"
-                                    :aria-expanded="userOpen">
+                                    :aria-expanded="userOpen.toString()">
                                 {{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}
                             </button>
                             <template x-if="userOpen">
