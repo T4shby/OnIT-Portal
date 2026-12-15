@@ -375,7 +375,7 @@
     <div class="glance-lower">
         <div class="glance-card" style="padding:1.35rem 1.5rem">
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px">
-                <div style="font-size:14px;font-weight:600">What we have done for you</div>
+                <div class="glance-label" style="margin-bottom:10px">What we have done for you</div>
             </div>
             @if(! empty($activity['items']))
                 @include('dashboard.partials._activity-feed', ['items' => $activity['items'], 'variant' => 'glance'])
