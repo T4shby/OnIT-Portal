@@ -3,7 +3,7 @@
         @if($user->client)
             <a href="{{ route('admin.clients.users.index', $user->client) }}" class="portal-body-muted text-sm hover:text-onit">&larr; {{ $user->client->name }}</a>
         @else
-            <a href="{{ route('admin.users.index') }}" class="portal-body-muted text-sm hover:text-onit">&larr; Users</a>
+            <a href="{{ route('admin.users.index') }}" class="portal-body-muted text-sm hover:text-onit">&larr; Portal Users</a>
         @endif
     </div>
 

@@ -235,7 +235,7 @@ php artisan portal:sync-entra-users --client={id} --inline
 php artisan portal:sync-entra-users --client={id} --dry-run --inline
 ```
 
-Check **Admin → Users**. Expect licensed users + shared mailboxes from the **whole tenant**. Sync output may show:
+Check **Admin → Portal Users**. Expect licensed users + shared mailboxes from the **whole tenant**. Sync output may show:
 
 - `SuperOps group: +N / -M members` when `entra_group_id` is set
 - `SuperOps app: +N / -M users` when `entra_superops_app_id` is set (licensed users + shared mailboxes)

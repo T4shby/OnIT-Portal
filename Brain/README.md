@@ -94,6 +94,7 @@ Read these documents before changing application code. **Update Brain for every 
 
 | Date | Change |
 |---|---|
+| 2026-12-15 | Admin nav: **Users** renamed **Portal Users**; company user lists keep Portal Users highlighted (not Clients). - [ClientAdminDashboard.md](ClientAdminDashboard.md) |
 | 2026-12-15 | Client home glance polish: Cybersecurity Training (usecure), full-tile Add-on copy, 3-col roomier cards, calendar activity tabs. - [UIOverhaul.md](UIOverhaul.md) |
 | 2026-12-15 | Client home glance: equal-height multi-column services, usecure tile, activity+portals side-by-side; SLA scare still paused. - [UIOverhaul.md](UIOverhaul.md) |
 | 2026-12-15 | Client home: pause SLA under-95% scare copy only (`SHOW_SLA_TARGETS`); activity feed stays, defaults to this month. - [UIOverhaul.md](UIOverhaul.md) |

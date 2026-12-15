@@ -59,7 +59,7 @@ Manual Azure Overview → Licence paste is legacy fallback only if Graph permiss
 | 07 | Apply SCIM tokens + start | Paste tokens on step form → Apply | **Done only** when name.familyName←extensionAttribute1 **and** portal Sync was queued (group ID required). Credentials-only = still Pending |
 | 08 | SuperOps Microsoft login (Client SSO) | SuperOps 2 URLs → Wire → SuperOps Step 3 | Client SSO enabled |
 | 09 | Turn on portal sync | Tick Entra sync enabled → Save client | Dry run / Sync now buttons |
-| 10 | Run Dry run then Sync now | Dry run → Sync now → Last synced. Then **Admin → Users** → Edit the IT lead → **Role** = **Client Admin**. Sync creates everyone as Client Requester. | Last synced / tick if lagging, and the IT lead is Client Admin |
+| 10 | Run Dry run then Sync now | Dry run → Sync now → Last synced. Then **Admin → Portal Users** → Edit the IT lead → **Role** = **Client Admin**. Sync creates everyone as Client Requester. | Last synced / tick if lagging, and the IT lead is Client Admin |
 | 11 | Test as a customer user | Private window customer login + SuperOps tile | Smoke test tick |
 | 12 | Hand off to the customer | Sign-in URL message only | Hand-off tick |
 

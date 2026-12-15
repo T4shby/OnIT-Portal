@@ -205,7 +205,7 @@ php artisan portal:sync-entra-users --client={id} --dry-run
 php artisan portal:sync-entra-users --client={id}
 ```
 
-3. Go to **Admin → Users** - filter mentally by client; confirm expected people exist with correct emails and `(User Mailbox)` / `(Shared Mailbox)` suffixes.
+3. Go to **Admin → Portal Users** - pick the company; confirm expected people exist with correct emails and `(User Mailbox)` / `(Shared Mailbox)` suffixes.
 4. Sync output should include:
    - **`SuperOps group: +N / -M members`** when **Entra group ID** is set
    - **`SuperOps app: +N / -M users`** when **SuperOps Entra app ID** is set (Entra ID Free)
@@ -224,7 +224,7 @@ Detail: [EntraGroupSync.md](EntraGroupSync.md) · [CustomerEntraSyncRunbook.md](
 
 **Client admins** see **Microsoft 365** in the portal nav (users, shared mailboxes, groups, distribution lists).
 
-1. **Admin → Users → Add User** (or confirm sync created them).  
+1. **Admin → Portal Users** → company → **Add User** (or confirm sync created them).  
 2. Set:
 
 | Field | Value |
@@ -284,7 +284,7 @@ Send something like:
 | **User leaves** | Disable in M365 or remove licence → portal deactivates on sync; remove from SCIM group |
 | **Force refresh M365 directory** | Client admin → **Microsoft 365** → **Refresh now** |
 
-You can confirm portal state anytime: **Admin → Users** (filter by client).
+You can confirm portal state anytime: **Admin → Portal Users** (pick the company).
 
 ---
 

@@ -6,7 +6,7 @@
 
     <p class="portal-body-muted mb-6 text-sm">
         On IT technicians and account managers who manage the admin portal.
-        Customer portal users are managed under <a href="{{ route('admin.users.index') }}" class="hover:text-onit">Users</a>.
+        Customer portal users are managed under <a href="{{ route('admin.users.index') }}" class="hover:text-onit">Portal Users</a>.
     </p>
 
     <div class="admin-table-wrap">

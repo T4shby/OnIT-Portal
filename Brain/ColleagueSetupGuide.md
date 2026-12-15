@@ -139,7 +139,7 @@ Do not send admin links or technician SuperOps login.
 |---|---|
 | **Tom** | Disable or remove the user in **Microsoft 365** (their tenant) |
 | **Tom** | Remove user from the customer's **SuperOps SSO app** in Entra (if applicable) |
-| **You** | Portal → **Admin → Users** → find user → **Edit** → untick **Active** (or delete) |
+| **You** | Portal → **Admin → Portal Users** → company → find user → **Edit** → untick **Active** (or delete) |
 | **You** | SuperOps → client → **Users** → remove or disable the requester |
 
 If you only disable Microsoft but leave the portal user **Active**, they may still have a portal row (but Microsoft sign-in usually blocks disabled accounts). Always untick **Active** in the portal and remove them in SuperOps for a clean offboard.
@@ -151,7 +151,7 @@ If you only disable Microsoft but leave the portal user **Active**, they may sti
 | Mistake | Fix |
 |---|---|
 | Email typo in portal vs SuperOps | Edit both to match exactly |
-| User "not set up" at login | Add them in **Admin → Users** first |
+| User "not set up" at login | Add them in **Admin → Portal Users** first |
 | SuperOps shows role chooser | Tell Tom; wrong login path or SSO config |
 | Tested with Tom's email | Use a real client user; Tom opens as technician |
 | Skipped Tom's Microsoft step | Users cannot sign in with their work account |

@@ -227,7 +227,7 @@ Matches SuperOps client **On IT Technology Partners** for Phase A testing.
 | **1** | SuperOps requesters | SuperOps Entra SCIM per client - [SuperOpsEntraSync.md](SuperOpsEntraSync.md) |
 | **2** | Portal users | `portal:sync-entra-users` - [EntraGroupSync.md](EntraGroupSync.md) |
 
-Manual **Admin → Users** remains available for pilots or exceptions (`provisioned_by = manual` users are not touched by sync).
+Manual **Admin → Portal Users** remains available for pilots or exceptions (`provisioned_by = manual` users are not touched by sync).
 
 **Offboarding:** remove from the security group (or disable M365). SCIM deprovisions SuperOps; portal sync sets `is_active=false`.
 
@@ -261,7 +261,7 @@ Step 08 has no admin-consent URL. SuperOps generates the customer-specific Entit
 
 | # | System | Action | Done |
 |---|---|---|---|
-| 1 | **Portal / sync** | User appears after Sync now (or Admin → Users exception) | ☐ |
+| 1 | **Portal / sync** | User appears after Sync now (or Admin → Portal Users exception) | ☐ |
 | 2 | **SuperOps** | Requester exists via SCIM (same email) | ☐ |
 | 3 | **Entra (customer)** | P1: in Portal group; Free: automatically assigned to SuperOps Requester SSO by Sync now | ☐ |
 | 4 | **Test** | Portal login → SuperOps tile → requester | ☐ |

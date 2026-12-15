@@ -157,7 +157,7 @@ Use this every time someone new needs the portal.
 1. They go to portal URL → **Sign in with Microsoft**
 2. Dashboard → **SuperOps** or **Pax8**
 
-**With Entra sync enabled:** add the user to the M365 security group - portal and SuperOps update automatically (see [AccessAndSync.md](AccessAndSync.md)). Without sync, portal users are added manually in Admin → Users.
+**With Entra sync enabled:** add the user to the M365 security group - portal and SuperOps update automatically (see [AccessAndSync.md](AccessAndSync.md)). Without sync, portal users are added manually in Admin → Portal Users.
 
 ---
 

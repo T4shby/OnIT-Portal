@@ -609,7 +609,7 @@ Secret Token is not required for current GET users/accounts flow.
 
 ## Promoting users
 
-On IT staff (`account_manager`, `super_admin`) assign roles in **Admin → Clients → Users**. Role changes log `user.role_changed` in activity logs with previous and new role.
+On IT staff (`account_manager`, `super_admin`) assign roles in **Admin → Portal Users** (pick the company, then edit the person). Role changes log `user.role_changed` in activity logs with previous and new role.
 
 ## Testing safely
 

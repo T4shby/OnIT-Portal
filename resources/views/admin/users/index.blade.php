@@ -1,5 +1,5 @@
 <x-admin-layout>
-    @include('admin.partials.header', ['title' => 'Users'])
+    @include('admin.partials.header', ['title' => 'Portal Users'])
 
     <p class="portal-body-muted mb-6 text-sm">Select a company to view and manage its portal users.</p>
 
