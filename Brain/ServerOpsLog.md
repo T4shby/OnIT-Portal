@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-15 ~15:45 UK - Deploy glance layout + SLA pause (`b01681e`)
+
+| | |
+|---|---|
+| Intent | Ship equal-height multi-column glance, usecure Human risk tile, activity month default, pause under-95% SLA scare. |
+| Operator | agent |
+| SHA before -> after | `3c29be7` -> `b01681e` (live was behind ops-log-only `3c7ac49`) |
+| Steps | Pushed `b01681e`. SSH: bare fetch, archive main, chown, composer, migrate (no-op), route/config/view clear, optimize, chown storage/bootstrap/cache, reload `plesk-php84-fpm`. Verified markers + `/up` 200. Removed `/tmp/deploy-b01681e.sh`. |
+| Result | Success. Live `.deployed-commit` = `b01681e`. |
+| Rollback / watch | Redeploy `3c29be7`. Hard-refresh client home: no “95% target” copy; Human risk tile present; activity defaults to working month; service cards equal height. |
+
 ### 2026-12-15 ~15:35 UK - Probe 3R activity feed (read-only)
 
 | | |
