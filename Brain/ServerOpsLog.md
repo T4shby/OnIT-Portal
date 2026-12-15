@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-15 ~16:50 UK - Deploy activity title HTML/email cleanup (`6faaa8f`)
+
+| | |
+|---|---|
+| Intent | Strip HTML from activity titles; rewrite Huntress ITDR email subjects to short “Security incident on {email}”. |
+| Operator | agent |
+| SHA before -> after | `00a9c97` -> `6faaa8f` |
+| Steps | Pushed `6faaa8f`. SSH: bare fetch, archive, chown, composer (no-op), migrate (no-op), route/config/view clear, PortalLinkSeeder, optimize, reload `plesk-php84-fpm`. `/up` 200. Removed `/tmp/deploy-6faaa8f.sh`. |
+| Result | Success. Live `.deployed-commit` = `6faaa8f`. |
+| Rollback / watch | Redeploy `00a9c97`. Hard-refresh dashboard activity: first 3R row should read “Security incident on nick.trollope@3r.co.uk”, not the full Huntress email subject. |
+
 ### 2026-12-15 ~16:35 UK - Deploy glance width / activity tabs / Services nav (`00a9c97`)
 
 | | |
