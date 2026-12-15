@@ -26,12 +26,14 @@ Pill label is **Healthy / Issues / Critical**. Each column also exposes **`statu
 
 | Service | Healthy | Issues | Critical |
 |---------|---------|--------|----------|
-| **Support & Devices** (SuperOps) | SLA ≥ 95% (or no SLA sample) and open tickets &lt; 10 | SLA &lt; 95%, or open tickets ≥ 10 | SLA &lt; 90%, or open tickets ≥ 25 |
+| **Support & Devices** (SuperOps) | **Paused SLA targets:** open tickets &lt; 10. *(When `SHOW_SLA_TARGETS` is re-enabled: SLA ≥ 95% or no sample, and open &lt; 10)* | open tickets ≥ 10. *(With SLA: also SLA &lt; 95%)* | open tickets ≥ 25. *(With SLA: also SLA &lt; 90%)* |
 | **Microsoft 365** | not over-assigned | seats assigned &gt; purchased | assigned &gt; 110% of purchased |
 | **Security** (Huntress) | open incidents = 0 and no unresponsive agents | any open incident, or any unresponsive agents | open incidents ≥ 3, or unresponsive ≥ 5 **and** ≥ 20% of agents |
 | **Backup** (Dropsuite) | no failed/retrying last 24h | - | any failed/retrying in last 24h feed |
 
-**SuperOps deliberately ignores device online/offline.** Many customers have kit that is offline by design (field engineers, plant, night power-off). Traffic lights here are about **SLA and ticket backlog**, not RMM presence. Device counts can still appear as informatics on the card.
+**SuperOps deliberately ignores device online/offline.** Many customers have kit that is offline by design (field engineers, plant, night power-off). Traffic lights here are about **ticket backlog** (and SLA only when re-enabled), not RMM presence. Device counts can still appear as informatics on the card.
+
+**2026-12-15:** `ClientHomeOverviewService::SHOW_SLA_TARGETS = false` - no “95% target” / “agreed time” scare copy and no “Resolved on time” hero tile until contract SLAs exist. Activity feed stays on; default range is **this working month** (auto-picks the first non-empty of month → week → today).
 
 ### Product not live
 
@@ -81,7 +83,7 @@ Glance and Reports share `ClientActivityFeedService` + `ClientActivityCopy`.
 
 **Layout:** one full-width row per ticket or case (time, subject, action, badge). On a narrow screen the subject and action stack. Click the row to open that action underneath it. The services strip on the home page stays inside the same column as the cards above it.
 
-**Range:** Today, This working week (Monday-Friday, London), This working month (weekdays in the current month). Starts at 5 rows. The Show control can raise that to 10 or 25. **Show more** reveals the next page, up to 40 rows, and scrolls to them. Support and Devices ticket activity also has a 90-day range. The ticket page is a timeline of public replies, with the author name and a note when files stay in SuperOps.
+**Range:** Today, This working week (Monday-Friday, London), This working month (weekdays in the current month). **Default is this working month** (was week); on load Alpine picks the first non-empty of month → week → today so a quiet Today/Week does not look broken. Starts at 5 rows. The Show control can raise that to 10 or 25. **Show more** reveals the next page, up to 40 rows, and scrolls to them. Support and Devices ticket activity also has a 90-day range. The ticket page is a timeline of public replies, with the author name and a note when files stay in SuperOps.
 
 **Detail:** support loads the public replies (`GET /support/{ticketId}/actions`). A security case shows its summary and each fix. Internal notes are not loaded.
 
@@ -169,6 +171,8 @@ Do **not** use Tailwind `flex` / `lg:flex-row` / `w-full` for the 1c rail+main s
 
 | Date | Note |
 |------|------|
+| 2026-12-15 | Glance layout: equal-height service tiles, auto-fit multi-column grid, activity + portals side-by-side on wide screens; **Human risk (usecure)** column for all customers (Add-on when not sold). |
+| 2026-12-15 | Pause client-facing SLA targets only (`SHOW_SLA_TARGETS = false`). Activity feed stays; default range = working month with auto non-empty pick. |
 | 2026-11-03 | Glance tickets closed + SLA use calendar MTD (not rolling 30d). Last-month compare uses previous calendar month from the live SuperOps feed when present. |
 | 2026-10-16 | Last month on the client home and Reports is a real period. It shows the stored end-of-month figures. The control stays hidden until that row exists. |
 | 2026-10-09 | Activity copy: Waiting on third party is someone outside the ticket. Still Issue (and a later Still Issue chase) is waiting on you. |

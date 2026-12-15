@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-15 ~15:35 UK - Probe 3R activity feed (read-only)
+
+| | |
+|---|---|
+| Intent | Diagnose empty “What we have done for you” for 3R Systems. |
+| Operator | agent |
+| SHA before -> after | live `3c29be7` (unchanged) |
+| Steps | SSH: temporary `/tmp/probe-3r-activity.php` against client 7; deleted after. |
+| Result | Feed healthy: 23 events, 16 in working month, 5 in working week, 2 today. Empty UI was range filtering (Today/week), not missing SuperOps data. |
+| Rollback / watch | n/a |
+
 ### 2026-12-15 ~14:50 UK - Deploy Huntress/M365 hardenings + usecure Phase 1 (`3c29be7`)
 
 | | |

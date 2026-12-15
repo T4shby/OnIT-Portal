@@ -31,20 +31,21 @@ class ClientHomeOverviewTrafficLightsTest extends TestCase
                 'ok',
                 'Healthy',
             ],
-            'issues sla' => [
+            // SLA % is paused (SHOW_SLA_TARGETS=false): low resolution % alone stays Healthy.
+            'sla alone does not warn while targets paused' => [
                 (object) ['openTicketsTotal' => 2, 'assetsOffline' => 0, 'assetsTotal' => 50, 'slaMetPercent' => 93],
-                'warn',
-                'Issues',
+                'ok',
+                'Healthy',
             ],
             'issues open backlog' => [
                 (object) ['openTicketsTotal' => 12, 'assetsOffline' => 0, 'assetsTotal' => 50, 'slaMetPercent' => 100],
                 'warn',
                 'Issues',
             ],
-            'critical sla' => [
+            'sla alone does not critical while targets paused' => [
                 (object) ['openTicketsTotal' => 0, 'assetsOffline' => 0, 'assetsTotal' => 50, 'slaMetPercent' => 85],
-                'bad',
-                'Critical',
+                'ok',
+                'Healthy',
             ],
             'critical open backlog' => [
                 (object) ['openTicketsTotal' => 25, 'assetsOffline' => 0, 'assetsTotal' => 50, 'slaMetPercent' => 100],
@@ -69,6 +70,10 @@ class ClientHomeOverviewTrafficLightsTest extends TestCase
         $this->assertStringNotContainsStringIgnoringCase('offline', $h['status_reason'] ?? '');
         $this->assertStringNotContainsStringIgnoringCase('computer', $h['status_reason'] ?? '');
         $this->assertStringNotContainsStringIgnoringCase('superops', $h['status_reason'] ?? '');
+        if (! \App\Services\Portal\ClientHomeOverviewService::SHOW_SLA_TARGETS) {
+            $this->assertStringNotContainsString('95%', $h['status_reason'] ?? '');
+            $this->assertStringNotContainsStringIgnoringCase('agreed time', $h['status_reason'] ?? '');
+        }
     }
 
     public function test_huntress_open_is_issues_until_three(): void
@@ -118,5 +123,21 @@ class ClientHomeOverviewTrafficLightsTest extends TestCase
             'totalSeatsPurchased' => 100,
         ]);
         $this->assertSame('bad', $crit['tone']);
+    }
+
+    public function test_usecure_open_breach_is_issues(): void
+    {
+        $ok = $this->health('usecureHealth', (object) [
+            'openBreaches' => '0',
+            'overdueTraining' => '0',
+        ]);
+        $this->assertSame('ok', $ok['tone']);
+
+        $warn = $this->health('usecureHealth', (object) [
+            'openBreaches' => '2',
+            'overdueTraining' => null,
+        ]);
+        $this->assertSame('warn', $warn['tone']);
+        $this->assertStringContainsString('breach', $warn['status_reason']);
     }
 }

@@ -13,11 +13,14 @@
         'm365' => '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>',
         'huntress' => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>',
         'dropsuite' => '<ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14a9 3 0 0 0 18 0V5"></path><path d="M3 12a9 3 0 0 0 18 0"></path>',
+        'usecure' => '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
         default => '<circle cx="12" cy="12" r="9"></circle>',
     };
     // Live / empty only - pipeline metrics stripped at the service layer, belt-and-braces here.
+    // Cap at 5 rows so every service tile stays the same visual weight.
     $metrics = collect($col['metrics'] ?? [])
         ->reject(fn ($m) => ($m['kind'] ?? '') === 'pipeline')
+        ->take(5)
         ->values();
 @endphp
 <div class="glance-card glance-card-service">
@@ -57,8 +60,10 @@
             <p style="margin:0;font-size:11px;font-weight:600;letter-spacing:.04em;color:{{ $whyLabel }}">
                 {{ $col['status_label'] ?? 'Status' }}
             </p>
-            <p style="margin:4px 0 0;font-size:12px;line-height:1.4" class="glance-muted">{{ $why }}</p>
+            <p class="glance-status-copy glance-muted" style="margin:4px 0 0;font-size:12px;line-height:1.4" title="{{ $why }}">{{ $why }}</p>
         </div>
+    @else
+        <div class="glance-status" aria-hidden="true"></div>
     @endif
 
     @if($metrics->isNotEmpty())

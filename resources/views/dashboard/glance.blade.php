@@ -28,15 +28,41 @@
     $super = $cols->firstWhere('key', 'superops');
     $hunt = $cols->firstWhere('key', 'huntress');
     $resolved = $okMetric($super, ['Tickets we closed', 'Resolved this month', 'Resolved (30d)']);
-    $sla = $okMetric($super, ['Resolved on time', 'SLA met']);
+    $showSla = ($overview['show_sla_targets'] ?? false) === true;
+    $sla = $showSla ? $okMetric($super, ['Resolved on time', 'SLA met']) : null;
     $openTickets = $okMetric($super, 'Open tickets');
+    $waitingOnYou = $okMetric($super, 'Waiting on you');
     $threats = $okMetric($hunt, ['Threats stopped', 'Threats stopped (MTD)', 'Remediated', 'Remediated (snapshot)', 'Resolved incidents']);
     $huntLive = is_array($hunt) && ($hunt['state'] ?? '') === 'live';
     $huntSold = is_array($hunt) && ! in_array($hunt['state'] ?? '', ['not_sold', 'hidden'], true);
 
+    $thirdStat = $showSla
+        ? [
+            'label' => 'Resolved on time',
+            'value' => $sla,
+            'note' => null,
+            'empty' => 'Checking',
+        ]
+        : (
+            $huntSold
+                ? [
+                    'label' => 'Open tickets',
+                    'value' => $openTickets,
+                    'note' => null,
+                    'empty' => 'Checking',
+                ]
+                : [
+                    'label' => 'Waiting on you',
+                    'value' => $waitingOnYou,
+                    'note' => null,
+                    'empty' => 'Checking',
+                ]
+        );
+
     /*
      * Value strip: never lead with empty Threats stopped when MDR is not sold -
      * that reads as zero protection. Support-only orgs get support metrics.
+     * SLA % is paused until contract targets exist (show_sla_targets).
      */
     if ($huntLive && $threats !== null) {
         $valueStrip = [
@@ -52,12 +78,7 @@
                 'note' => $resolved !== null ? ($viewingLast ? 'last month' : 'this month') : null,
                 'empty' => 'Checking',
             ],
-            [
-                'label' => 'Resolved on time',
-                'value' => $sla,
-                'note' => null,
-                'empty' => 'Checking',
-            ],
+            $thirdStat,
         ];
     } elseif ($huntSold) {
         $valueStrip = [
@@ -73,12 +94,7 @@
                 'note' => $resolved !== null ? ($viewingLast ? 'last month' : 'this month') : null,
                 'empty' => 'Checking',
             ],
-            [
-                'label' => 'Resolved on time',
-                'value' => $sla,
-                'note' => null,
-                'empty' => 'Checking',
-            ],
+            $thirdStat,
         ];
     } else {
         $valueStrip = [
@@ -94,12 +110,7 @@
                 'note' => null,
                 'empty' => 'Checking',
             ],
-            [
-                'label' => 'Resolved on time',
-                'value' => $sla,
-                'note' => null,
-                'empty' => 'Checking',
-            ],
+            $thirdStat,
         ];
     }
 @endphp
@@ -122,33 +133,64 @@
         border: 1px solid #FF7000;
     }
     .glance-card { background: #071f2e; border: 1px solid #0f3048; }
+    .glance-value-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1rem;
+        margin-top: 1.5rem;
+    }
     .glance-columns {
         display: grid;
         grid-template-columns: 1fr;
         gap: 1rem;
-        padding: 1.75rem 0;
+        padding: 1.25rem 0 1.5rem;
         align-items: stretch;
     }
+    .glance-lower {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+        padding-bottom: 2rem;
+        align-items: start;
+    }
     @media (min-width: 700px) {
+        .glance-value-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         .glance-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .glance-value-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
     }
     @media (min-width: 1100px) {
-        .glance-columns { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        /* Five services (incl. usecure): fill the width instead of stacking one tall column. */
+        .glance-columns { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+        .glance-lower { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+        .glance-hero-grid {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 0.9fr);
+            gap: 1.5rem 2rem;
+            align-items: start;
+        }
     }
     .glance-card-service {
         display: flex;
         flex-direction: column;
-        gap: 1rem;
-        padding: 1.35rem 1.4rem;
+        gap: 0.85rem;
+        padding: 1.2rem 1.25rem;
         box-sizing: border-box;
-        align-self: stretch;
+        height: 100%;
+        min-height: 17.5rem;
     }
-    .glance-status { min-height: 5.25rem; }
-    .glance-metrics { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; }
+    .glance-status {
+        min-height: 4.75rem;
+        max-height: 4.75rem;
+        overflow: hidden;
+    }
+    .glance-status-copy {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        overflow: hidden;
+    }
+    .glance-metrics { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; }
     .glance-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; background: #071f2e; border: 1px solid #0f3048; font-size: 12px; font-weight: 500; }
     .glance-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-    .glance-svc { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid #0f3048; font-size: 12px; }
     .glance-metric { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
     .glance-metric-label { color: rgba(255,255,255,.65); }
     .glance-metric-value { font-weight: 600; text-align: right; }
@@ -185,30 +227,16 @@
         .glance-toggle { width: 100%; }
         .glance-toggle > a:first-child { flex: 1; text-align: center; justify-content: center; }
         .glance-value-grid { grid-template-columns: 1fr !important; }
-        .glance-columns { grid-template-columns: 1fr !important; padding-top: 1.25rem !important; }
+        .glance-columns { grid-template-columns: 1fr !important; }
+        .glance-lower { grid-template-columns: 1fr !important; }
         .glance-portals { grid-template-columns: 1fr !important; }
-        .glance-services-bar {
-            padding-left: 0 !important;
-            padding-right: 0 !important;
-        }
-        .glance-activity-row {
-            grid-template-columns: 1fr !important;
-            gap: 6px !important;
-        }
-        .glance-activity-meta {
-            text-align: left !important;
-            white-space: normal !important;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 6px 10px;
-        }
+        .glance-card-service { min-height: 0; }
         .glance-link { min-height: 44px; display: inline-flex; align-items: center; }
     }
 </style>
 <div class="glance" style="padding-bottom:1rem">
     <div style="border-bottom:1px solid #0f3048;padding-bottom:2rem">
-        <div style="display:flex;flex-wrap:wrap;gap:1.25rem;justify-content:space-between;align-items:flex-start">
+        <div class="glance-hero-grid" style="display:flex;flex-wrap:wrap;gap:1.25rem;justify-content:space-between;align-items:flex-start">
             <div style="min-width:0;flex:1 1 16rem">
                 <div class="orange-rule" style="margin-bottom:12px"></div>
                 <div class="heading-stack mb-3">
@@ -287,7 +315,7 @@
             @endforeach
         </div>
 
-        <div class="glance-value-grid" style="margin-top:1.5rem;display:grid;grid-template-columns:1fr;gap:1rem">
+        <div class="glance-value-grid">
             @foreach($valueStrip as $stat)
                 <div class="glance-card" style="padding:1.25rem 1.5rem">
                     <div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase" class="glance-muted">{{ $stat['label'] }}</div>
@@ -306,33 +334,14 @@
         </div>
     </div>
 
-    <div class="glance-services-bar" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;border-top:1px solid #0f3048;border-bottom:1px solid #0f3048;padding:14px 0">
-        <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;flex:none;font-family:'Barlow Condensed',sans-serif" class="glance-muted">Your services</div>
-        <div class="portal-scroll-strip" style="gap:8px">
-            @foreach($cols as $col)
-                @php
-                    $d = match ($col['tone'] ?? 'neutral') {
-                        'ok' => '#22C55E',
-                        'warn' => '#FACC15',
-                        'bad' => '#EF4444',
-                        default => '#64748B',
-                    };
-                @endphp
-                <span class="glance-svc">
-                    <span class="glance-dot" style="background:{{ $d }}"></span>
-                    {{ $col['plan_label'] ?? $col['title'] }}
-                </span>
-            @endforeach
-        </div>
-    </div>
-
+    <div class="glance-label" style="margin:1.25rem 0 0.35rem">Your services</div>
     <div class="glance-columns">
         @foreach($cols as $col)
             @include('dashboard.partials._glance-column', ['col' => $col])
         @endforeach
     </div>
 
-    <div style="padding-bottom:1.5rem">
+    <div class="glance-lower">
         <div class="glance-card" style="padding:1.35rem 1.5rem">
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px">
                 <div style="font-size:14px;font-weight:600">What we have done for you</div>
@@ -345,18 +354,18 @@
                 </p>
             @endif
         </div>
-    </div>
 
-    @if(isset($portalLinks) && $portalLinks->isNotEmpty())
-        <div style="padding-bottom:2rem">
-            <div class="glance-label" style="margin-bottom:12px">Your portals</div>
-            <div class="glance-portals" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem">
-                @foreach($portalLinks as $link)
-                    <x-service-card :link="$link" />
-                @endforeach
+        @if(isset($portalLinks) && $portalLinks->isNotEmpty())
+            <div>
+                <div class="glance-label" style="margin-bottom:12px">Your portals</div>
+                <div class="glance-portals" style="display:grid;grid-template-columns:1fr;gap:0.85rem">
+                    @foreach($portalLinks as $link)
+                        <x-service-card :link="$link" />
+                    @endforeach
+                </div>
             </div>
-        </div>
-    @endif
+        @endif
+    </div>
 
 </div>
 </x-app-layout>

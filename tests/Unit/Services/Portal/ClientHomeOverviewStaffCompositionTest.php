@@ -27,7 +27,12 @@ class ClientHomeOverviewStaffCompositionTest extends TestCase
         $home = $svc->staffHomeComposition($client);
 
         $this->assertSame('support_led', $home['value_strip_mode']);
-        $this->assertSame(['Tickets resolved', 'Open tickets', 'SLA met'], $home['value_strip_labels']);
+        $this->assertSame(
+            ClientHomeOverviewService::SHOW_SLA_TARGETS
+                ? ['Tickets resolved', 'Open tickets', 'SLA met']
+                : ['Tickets resolved', 'Open tickets', 'Waiting on you'],
+            $home['value_strip_labels'],
+        );
         $this->assertStringContainsString('Support-led', $home['headline']);
 
         $hunt = collect($home['columns'])->firstWhere('key', 'huntress');
@@ -54,6 +59,12 @@ class ClientHomeOverviewStaffCompositionTest extends TestCase
 
         $this->assertSame('mdr_included', $home['value_strip_mode']);
         $this->assertContains('Threats stopped (MDR)', $home['value_strip_labels']);
+        if (ClientHomeOverviewService::SHOW_SLA_TARGETS) {
+            $this->assertContains('SLA met', $home['value_strip_labels']);
+        } else {
+            $this->assertContains('Open tickets', $home['value_strip_labels']);
+            $this->assertNotContains('SLA met', $home['value_strip_labels']);
+        }
         $this->assertStringContainsString('MDR', $home['headline']);
     }
 }

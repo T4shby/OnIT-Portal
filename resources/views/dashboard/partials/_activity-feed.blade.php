@@ -159,12 +159,25 @@
 <script>
     function onitActivityTimeline(config) {
         return {
-            range: 'week',
+            // Prefer the widest useful window so sparse weeks do not look "broken".
+            range: 'month',
             pageSize: 5,
             shown: 5,
             openKey: null,
             items: config.items || [],
             bounds: config.bounds || {},
+            init() {
+                // If month is empty but a tighter range has rows, still prefer month
+                // when it has data; otherwise step down so Today/Week are not blank
+                // when Month has work (and vice versa for empty Today clicks).
+                for (const candidate of ['month', 'week', 'today']) {
+                    this.range = candidate;
+                    if (this.filteredCount > 0) {
+                        break;
+                    }
+                }
+                this.shown = this.pageSize;
+            },
             get filtered() {
                 return this.items.filter((item) => this.matches(item));
             },

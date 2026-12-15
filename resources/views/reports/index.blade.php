@@ -18,8 +18,10 @@
     $super = $cols->firstWhere('key', 'superops');
     $hunt = $cols->firstWhere('key', 'huntress');
     $resolved = $metricVal($super, 'Tickets we closed') ?? $metricVal($super, 'Resolved this month') ?? $metricVal($super, 'Resolved (30d)');
-    $sla = $metricVal($super, 'Resolved on time') ?? $metricVal($super, 'SLA met');
+    $showSla = ($overview['show_sla_targets'] ?? false) === true;
+    $sla = $showSla ? ($metricVal($super, 'Resolved on time') ?? $metricVal($super, 'SLA met')) : null;
     $openTickets = $metricVal($super, 'Open tickets');
+    $waitingOnYou = $metricVal($super, 'Waiting on you');
     $threats = $metricVal($hunt, 'Threats stopped')
         ?? $metricVal($hunt, 'Threats stopped (MTD)')
         ?? $metricVal($hunt, 'Handled overall')
@@ -28,24 +30,30 @@
         ?? $metricVal($hunt, 'Resolved incidents');
     $huntLive = is_array($hunt) && ($hunt['state'] ?? '') === 'live';
     $huntSold = is_array($hunt) && ! in_array($hunt['state'] ?? '', ['not_sold', 'hidden'], true);
+    $thirdCard = $showSla
+        ? ['value' => $sla, 'label' => 'resolved on time']
+        : ($huntSold
+            ? ['value' => $openTickets, 'label' => 'open tickets']
+            : ['value' => $waitingOnYou, 'label' => 'waiting on you']);
     // Same rule as glance: no empty “threats stopped” when MDR isn’t sold.
+    // SLA % paused until contract targets exist (show_sla_targets).
     if ($huntLive && $threats !== null) {
         $statCards = [
             ['value' => $threats, 'label' => 'threats stopped'],
             ['value' => $resolved, 'label' => 'tickets we closed'],
-            ['value' => $sla, 'label' => 'resolved on time'],
+            $thirdCard,
         ];
     } elseif ($huntSold) {
         $statCards = [
             ['value' => $threats, 'label' => 'threats stopped'],
             ['value' => $resolved, 'label' => 'tickets we closed'],
-            ['value' => $sla, 'label' => 'resolved on time'],
+            $thirdCard,
         ];
     } else {
         $statCards = [
             ['value' => $resolved, 'label' => 'tickets we closed'],
             ['value' => $openTickets, 'label' => 'open tickets'],
-            ['value' => $sla, 'label' => 'resolved on time'],
+            $thirdCard,
         ];
     }
     $monthTitle = $overview['month_title'] ?? now()->timezone('Europe/London')->format('F Y');

@@ -20,6 +20,13 @@ use Carbon\Carbon;
  */
 class ClientHomeOverviewService
 {
+    /**
+     * Temporary: do not paint Support & Devices from SuperOps resolution % or
+     * show "95% target" / "Resolved on time" on the client home. Contract SLAs
+     * are not defined yet - flip to true when per-client targets exist.
+     */
+    public const SHOW_SLA_TARGETS = false;
+
     public function __construct(
         private DashboardFeedRegistry $feeds,
         private ClientProductService $products,
@@ -79,6 +86,7 @@ class ClientHomeOverviewService
                 ],
                 'columns' => [],
                 'activity' => $this->emptyActivity('Sign in with a client workspace to see recent work.'),
+                'show_sla_targets' => self::SHOW_SLA_TARGETS,
                 'month_compare' => $this->monthComparePlaceholder(),
                 'portals_available' => true,
                 'generated_at' => now(),
@@ -93,6 +101,7 @@ class ClientHomeOverviewService
             $this->m365Column($client, $user, $byKey['m365_insights'] ?? null, $orgWide),
             $this->huntressColumn($client, $user, $byKey['huntress'] ?? null, $orgWide),
             $this->dropsuiteColumn($client, $user, $byKey['dropsuite'] ?? null, $orgWide),
+            $this->usecureColumn($client, $user, $byKey['usecure'] ?? null, $orgWide),
         ];
 
         $hero = $this->heroFromColumns($client, $columns, $orgWide);
@@ -105,6 +114,7 @@ class ClientHomeOverviewService
             'hero' => $hero,
             'columns' => $columns,
             'activity' => $this->activityFor($client, $user),
+            'show_sla_targets' => self::SHOW_SLA_TARGETS,
             'month_compare' => $this->monthCompareFor($client, $columns, $hero),
             'portals_available' => true,
             'generated_at' => now(),
@@ -141,6 +151,7 @@ class ClientHomeOverviewService
             'm365' => 'Microsoft 365',
             'huntress' => 'Security',
             'dropsuite' => 'Backup',
+            'usecure' => 'Human risk',
         ];
 
         $columns = [];
@@ -165,7 +176,9 @@ class ClientHomeOverviewService
                 $clientReason = 'Last refresh failed; staff should check Integration Health.';
             } else {
                 $clientLabel = 'Healthy (when feed is live)';
-                $clientReason = 'When the feed is live, traffic lights use operational rules (SLA, seats, incidents, backup failures).';
+                $clientReason = self::SHOW_SLA_TARGETS
+                    ? 'When the feed is live, traffic lights use operational rules (SLA, seats, incidents, backup failures).'
+                    : 'When the feed is live, traffic lights use operational rules (ticket backlog, seats, incidents, backup failures). Client-facing SLA targets are paused until contracts define them.';
             }
 
             $columns[] = [
@@ -182,9 +195,13 @@ class ClientHomeOverviewService
         $mode = $huntressSold ? 'mdr_included' : 'support_led';
 
         if ($mode === 'support_led') {
-            $labels = ['Tickets resolved', 'Open tickets', 'SLA met'];
+            $labels = self::SHOW_SLA_TARGETS
+                ? ['Tickets resolved', 'Open tickets', 'SLA met']
+                : ['Tickets resolved', 'Open tickets', 'Waiting on you'];
             $headline = 'Support-led home (Huntress MDR not sold)';
-            $summary = 'Hero stats: Tickets resolved · Open tickets · SLA met. No “Threats stopped” tile.';
+            $summary = self::SHOW_SLA_TARGETS
+                ? 'Hero stats: Tickets resolved · Open tickets · SLA met. No “Threats stopped” tile.'
+                : 'Hero stats: Tickets resolved · Open tickets · Waiting on you. SLA % is hidden until contract targets exist. No “Threats stopped” tile.';
             $detail = 'This is intentional. Empty MDR metrics would look like “we stop no threats.” '
                 .'Support tickets and technicians remain how On IT handles security for this organisation. '
                 .'Security shows as an optional Add-on, not unprotected.';
@@ -194,9 +211,13 @@ class ClientHomeOverviewService
                 'Never invent threat counts from SuperOps tickets - that would mislabel ticket work as MDR.',
             ];
         } else {
-            $labels = ['Threats stopped (MDR)', 'Tickets resolved', 'SLA met'];
+            $labels = self::SHOW_SLA_TARGETS
+                ? ['Threats stopped (MDR)', 'Tickets resolved', 'SLA met']
+                : ['Threats stopped (MDR)', 'Tickets resolved', 'Open tickets'];
             $headline = 'MDR + support home (Huntress sold)';
-            $summary = 'Hero stats: Threats stopped · Tickets resolved · SLA met (threats may show - until the Huntress feed is live).';
+            $summary = self::SHOW_SLA_TARGETS
+                ? 'Hero stats: Threats stopped · Tickets resolved · SLA met (threats may show - until the Huntress feed is live).'
+                : 'Hero stats: Threats stopped · Tickets resolved · Open tickets (SLA % hidden until contract targets exist).';
             $detail = 'Client sees automated Huntress metrics when the feed is live. '
                 .'If the feed is cold or setup is incomplete, threats can be blank - finish mapping and Integration Health, do not invent figures.';
             $bullets = [
@@ -262,10 +283,12 @@ class ClientHomeOverviewService
                 'Resolved this month',
                 'Resolved (30d)',
             ]),
-            'sla' => $this->okMetricValue($byKey['superops'] ?? null, [
-                'Resolved on time',
-                'SLA met',
-            ]),
+            'sla' => self::SHOW_SLA_TARGETS
+                ? $this->okMetricValue($byKey['superops'] ?? null, [
+                    'Resolved on time',
+                    'SLA met',
+                ])
+                : null,
         ];
     }
 
@@ -310,7 +333,9 @@ class ClientHomeOverviewService
         return [
             'threats' => null,
             'resolved' => isset($prior['Tickets we closed']) ? (string) $prior['Tickets we closed'] : null,
-            'sla' => isset($prior['Resolved on time']) ? (string) $prior['Resolved on time'] : null,
+            'sla' => self::SHOW_SLA_TARGETS && isset($prior['Resolved on time'])
+                ? (string) $prior['Resolved on time']
+                : null,
         ];
     }
 
@@ -376,7 +401,15 @@ class ClientHomeOverviewService
         $livePrior = $this->priorMonthValueStripFromColumns($columns);
 
         $deltas = [];
-        foreach (['threats' => 'Threats stopped', 'resolved' => 'Tickets we closed', 'sla' => 'Resolved on time'] as $key => $label) {
+        $deltaLabels = [
+            'threats' => 'Threats stopped',
+            'resolved' => 'Tickets we closed',
+        ];
+        if (self::SHOW_SLA_TARGETS) {
+            $deltaLabels['sla'] = 'Resolved on time';
+        }
+
+        foreach ($deltaLabels as $key => $label) {
             $cur = $currentValue[$key] ?? null;
             // Prefer live previous-calendar-month SuperOps counts over legacy 30d snapshots.
             $prev = $livePrior[$key] ?? ($priorValue[$key] ?? null);
@@ -646,9 +679,12 @@ class ClientHomeOverviewService
      * Devices are ignored: many customers have on-site / offline-by-design kit
      * (field engineers, plant, night shutdown), so “offline” is noise not health.
      *
+     * When {@see SHOW_SLA_TARGETS} is true:
      * Critical: SLA met &lt; 90% when a sample exists, or open tickets ≥ 25.
      * Issues: SLA met &lt; 95% when a sample exists, or open tickets ≥ 10.
-     * Healthy: otherwise.
+     *
+     * When paused (current default): open-ticket backlog only - no contract SLA
+     * targets exist yet, so resolution % must not scare customers.
      *
      * @return array{tone: string, status_label: string, status_reason: string}
      */
@@ -661,7 +697,7 @@ class ClientHomeOverviewService
             ? rtrim(rtrim(number_format($slaVal, 1), '0'), '.')
             : null;
 
-        if ($slaVal !== null && $slaVal < 90) {
+        if (self::SHOW_SLA_TARGETS && $slaVal !== null && $slaVal < 90) {
             return $this->healthBand(
                 'critical',
                 "Only {$slaLabel}% of tickets were answered within the agreed time this month - below our critical target.",
@@ -675,7 +711,7 @@ class ClientHomeOverviewService
             );
         }
 
-        if ($slaVal !== null && $slaVal < 95) {
+        if (self::SHOW_SLA_TARGETS && $slaVal !== null && $slaVal < 95) {
             return $this->healthBand(
                 'issues',
                 "{$slaLabel}% of tickets were answered within the agreed time this month - short of the 95% target.",
@@ -689,7 +725,7 @@ class ClientHomeOverviewService
             );
         }
 
-        if ($slaVal !== null) {
+        if (self::SHOW_SLA_TARGETS && $slaVal !== null) {
             return $this->healthBand(
                 'healthy',
                 "{$slaLabel}% of tickets met the agreed response time this month.",
@@ -795,6 +831,45 @@ class ClientHomeOverviewService
     }
 
     /**
+     * @return array{tone: string, status_label: string, status_reason: string}
+     */
+    private function usecureHealth(object $summary): array
+    {
+        $openBreaches = $this->numericMetric($summary->openBreaches ?? null);
+        if ($openBreaches !== null && $openBreaches > 0) {
+            return $this->healthBand(
+                'issues',
+                $this->countPhrase($openBreaches, 'open breach needs review', 'open breaches need review').'.',
+            );
+        }
+
+        $overdue = $this->numericMetric($summary->overdueTraining ?? null);
+        if ($overdue !== null && $overdue > 0) {
+            return $this->healthBand(
+                'issues',
+                $this->countPhrase($overdue, 'person has overdue training', 'people have overdue training').'.',
+            );
+        }
+
+        return $this->healthBand('healthy', 'Human-risk training looks on track.');
+    }
+
+    private function numericMetric(mixed $value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (is_numeric($value)) {
+            return (float) $value;
+        }
+        if (is_string($value) && preg_match('/-?\d+(?:\.\d+)?/', $value, $m)) {
+            return (float) $m[0];
+        }
+
+        return null;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function superOpsColumn(Client $client, User $user, mixed $summary, bool $orgWide): array
@@ -845,19 +920,21 @@ class ClientHomeOverviewService
             ? ($summary->ticketsClosed['prev_month'] ?? null)
             : null;
 
+        // Keep the glance card compact so service tiles stay equal height.
         $metrics = [
             $this->metric('Open tickets', $summary->openTicketsTotal, null),
             $this->metric('Waiting on you', $summary->waitingOnClientTotal ?? null, null),
             $this->metric('Tickets we closed', $closedMtd, null),
             $this->metric('Devices', $summary->assetsTotal, null),
-            $this->metric('Online', $summary->assetsOnline, null),
-            $this->metric('Not online', $summary->assetsOffline, null),
-            $this->metric(
+        ];
+
+        if (self::SHOW_SLA_TARGETS) {
+            $metrics[] = $this->metric(
                 'Resolved on time',
                 $summary->slaMetPercent !== null ? $summary->slaMetPercent.'%' : null,
                 $summary->slaSampleSize !== null ? 'of '.$summary->slaSampleSize.' tickets' : null,
-            ),
-        ];
+            );
+        }
 
         $health = $this->superOpsHealth($summary);
 
@@ -865,7 +942,7 @@ class ClientHomeOverviewService
         if ($closedPrevMonth !== null) {
             $priorMonthMetrics['Tickets we closed'] = (string) $closedPrevMonth;
         }
-        if (($summary->slaMetPercentPrevMonth ?? null) !== null) {
+        if (self::SHOW_SLA_TARGETS && ($summary->slaMetPercentPrevMonth ?? null) !== null) {
             $priorMonthMetrics['Resolved on time'] = $summary->slaMetPercentPrevMonth.'%';
         }
 
@@ -1065,6 +1142,65 @@ class ClientHomeOverviewService
     /**
      * @return array<string, mixed>
      */
+    private function usecureColumn(Client $client, User $user, mixed $summary, bool $orgWide): array
+    {
+        $base = $this->baseColumn(
+            key: 'usecure',
+            title: 'Human risk',
+            plan_label: 'Security awareness',
+            source: 'usecure',
+            href: $orgWide && $user->can('view-organisation-wide')
+                ? route('client-admin.dashboard')
+                : route('dashboard'),
+            href_label: $orgWide ? 'Human risk →' : 'Dashboard →',
+            client: $client,
+            user: $user,
+        );
+
+        if ($base['state'] !== 'live_candidate') {
+            return $base;
+        }
+
+        if (! is_object($summary)) {
+            return $this->markState($base, 'cold', 'We are still gathering human-risk figures. They usually appear within a few minutes.');
+        }
+
+        if (empty($summary->available) || (method_exists($summary, 'hasData') && ! $summary->hasData() && empty($summary->lastRefreshedAt))) {
+            $reason = (string) ($summary->unavailableReason ?? 'Human-risk figures are not available yet.');
+            if (! empty($summary->refreshInProgress)) {
+                return $this->markState($base, 'loading', 'Loading human-risk figures...');
+            }
+            if (str_contains(strtolower($reason), 'not') || str_contains(strtolower($reason), 'setup')) {
+                return $this->markState($base, 'setup_needed', $reason !== '' ? $reason : 'Human risk is still being connected.');
+            }
+
+            return $this->markState($base, 'cold', $reason !== '' ? $reason : 'Human-risk figures are not available yet.');
+        }
+
+        $metrics = [
+            $this->metric('Risk score', $summary->riskScore, null),
+            $this->metric('Training complete', $summary->trainingCompletion, null),
+            $this->metric('Overdue training', $summary->overdueTraining, null),
+            $this->metric('Phish fail rate', $summary->phishFailRate, null),
+            $this->metric('Open breaches', $summary->openBreaches, null),
+        ];
+
+        $health = $this->usecureHealth($summary);
+
+        return array_merge($base, [
+            'state' => 'live',
+            'tone' => $health['tone'],
+            'status_label' => $health['status_label'],
+            'status_reason' => $health['status_reason'],
+            'message' => null,
+            'metrics' => $metrics,
+            'as_of' => $summary->lastRefreshedAt ?? null,
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function dropsuiteColumn(Client $client, User $user, mixed $summary, bool $orgWide): array
     {
         $base = $this->baseColumn(
@@ -1227,6 +1363,10 @@ class ClientHomeOverviewService
             'dropsuite' => [
                 'label' => 'Add-on',
                 'reason' => 'Cloud backup is an optional extra on your plan. We can still help with recovery questions through the Service Desk.',
+            ],
+            'usecure' => [
+                'label' => 'Add-on',
+                'reason' => 'Human risk training is an optional extra on your plan. We still help with security awareness through the Service Desk.',
             ],
             'm365', 'm365_insights' => [
                 'label' => 'Not on plan',
