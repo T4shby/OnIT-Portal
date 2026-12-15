@@ -33,6 +33,17 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-15 ~16:05 UK - Deploy Portal Users nav rename (`bbe3295`)
+
+| | |
+|---|---|
+| Intent | Rename Admin **Users** to **Portal Users**; keep that nav active on `/admin/clients/{id}/users` instead of flipping to Clients. |
+| Operator | agent |
+| SHA before -> after | `480ce51` -> `bbe3295` |
+| Steps | Pushed `bbe3295`. SSH: bare fetch `main`, `git archive` into live path, chown, composer (no-op), migrate (no-op), route/config/view clear, PortalLinkSeeder, optimize, chown storage/bootstrap/cache, reload `plesk-php84-fpm`. Verified nav markers + `/up` 200. Removed `/tmp/deploy-bbe3295.sh`. |
+| Result | Success. Live `.deployed-commit` = `bbe3295`. |
+| Rollback / watch | Redeploy `480ce51`. Hard-refresh Admin: sidebar says Portal Users; open a company user list and confirm Portal Users stays highlighted. |
+
 ### 2026-12-15 ~16:00 UK - Deploy glance activity tabs + Cybersecurity Training polish (`480ce51`)
 
 | | |
