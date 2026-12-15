@@ -102,7 +102,7 @@ class RepairSuperOpsScimExportJob implements ShouldQueue, ShouldBeUnique, Should
     private function finish(bool $success, string $message, array $extra = []): void
     {
         Cache::forget(self::IN_FLIGHT_KEY_PREFIX.$this->clientId);
-        Cache::forget('scim.health.'.$this->clientId);
+        // Do not wipe scim.health.* here - retryExport already refreshed it for IH.
         Cache::put(self::LAST_RESULT_KEY_PREFIX.$this->clientId, array_merge([
             'success' => $success,
             'message' => $message,

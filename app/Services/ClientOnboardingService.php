@@ -1018,8 +1018,15 @@ class ClientOnboardingService
     }
 
     /**
-     * Live Graph SCIM health, cached 5 minutes. With $live = false only the
-     * cache is read (never populated), so page loads cannot trigger a Graph
+     * How long Integration Health / Edit Client keep a Graph SCIM snapshot.
+     * Keep this long enough that IH does not fall back to "Not checked" between
+     * Edit Client visits; Apply / repair / warm jobs refresh it.
+     */
+    public const SCIM_HEALTH_TTL_MINUTES = 30;
+
+    /**
+     * Live Graph SCIM health, cached {@see SCIM_HEALTH_TTL_MINUTES}. With $live = false
+     * only the cache is read (never populated), so page loads cannot trigger a Graph
      * call; WarmClientOnboardingChecksJob fills it in the background.
      *
      * @return array<string, mixed>|null
@@ -1036,17 +1043,33 @@ class ClientOnboardingService
             return is_array($cached) ? $cached : null;
         }
 
-        return Cache::remember(self::scimHealthCacheKey($client->id), now()->addMinutes(5), function () use ($client): array {
-            return app(MicrosoftGraphClient::class)->getSuperOpsScimProvisioningHealth(
-                (string) $client->entra_tenant_id,
-                (string) $client->entra_superops_app_id,
-            );
-        });
+        return Cache::remember(
+            self::scimHealthCacheKey($client->id),
+            now()->addMinutes(self::SCIM_HEALTH_TTL_MINUTES),
+            function () use ($client): array {
+                return app(MicrosoftGraphClient::class)->getSuperOpsScimProvisioningHealth(
+                    (string) $client->entra_tenant_id,
+                    (string) $client->entra_superops_app_id,
+                );
+            },
+        );
     }
 
     public static function scimHealthCacheKey(int $clientId): string
     {
         return 'scim.health.'.$clientId;
+    }
+
+    /**
+     * @param  array<string, mixed>  $health
+     */
+    public static function putScimHealthCache(int $clientId, array $health): void
+    {
+        Cache::put(
+            self::scimHealthCacheKey($clientId),
+            $health,
+            now()->addMinutes(self::SCIM_HEALTH_TTL_MINUTES),
+        );
     }
 
     public function isScimExportFailed(Client $client, bool $live = true): bool

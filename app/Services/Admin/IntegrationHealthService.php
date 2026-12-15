@@ -3,7 +3,9 @@
 namespace App\Services\Admin;
 
 use App\Enums\UserRole;
+use App\Jobs\WarmClientOnboardingChecksJob;
 use App\Models\Client;
+use App\Services\ClientOnboardingService;
 use App\Services\EntraSync\MicrosoftGraphClient;
 use App\Services\Gdap\GdapSnapshotPresenter;
 use App\Services\MailDns\ClientDomainService;
@@ -908,18 +910,22 @@ class IntegrationHealthService
             );
         }
 
-        $cacheKey = 'scim.health.'.$client->id;
+        $cacheKey = ClientOnboardingService::scimHealthCacheKey($client->id);
         $health = Cache::get($cacheKey);
 
         if (! is_array($health)) {
             if (! $liveScimHealth) {
+                // Setup is often already done; the page must not call Graph inline.
+                // Queue the same warm job Edit Client uses (unique 5m) so IH fills in.
+                WarmClientOnboardingChecksJob::dispatch($client->id);
+
                 return $this->scimHealthCell(
                     key: $key,
                     label: $label,
                     status: 'ok',
-                    statusLabel: 'Not checked',
-                    whatItIsDoing: 'SCIM status is not cached yet.',
-                    whatNext: 'Apply SCIM or a SCIM repair stores this. The health page reads that cache and does not call Microsoft.',
+                    statusLabel: 'Checking',
+                    whatItIsDoing: 'SCIM is set up on this client; we are refreshing the status from Microsoft in the background.',
+                    whatNext: 'Wait about a minute and keep this page open - the poll will pick up the result. No need to re-Apply SCIM.',
                     blockers: [],
                     error: null,
                 );
@@ -929,7 +935,7 @@ class IntegrationHealthService
                 (string) $client->entra_tenant_id,
                 (string) $client->entra_superops_app_id,
             );
-            Cache::put($cacheKey, $health, now()->addMinutes(30));
+            ClientOnboardingService::putScimHealthCache($client->id, $health);
         }
 
         return $this->scimCellFromHealth($key, $label, $health, $client->id);

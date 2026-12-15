@@ -6,6 +6,7 @@ use App\Enums\UserProvisionSource;
 use App\Jobs\SyncEntraClientJob;
 use App\Models\Client;
 use App\Models\User;
+use App\Services\ClientOnboardingService;
 use App\Services\SuperOps\SuperOpsUserSyncService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -52,6 +53,7 @@ class SuperOpsScimRepairService
             (string) $client->entra_tenant_id,
             (string) $client->entra_superops_app_id,
         );
+        ClientOnboardingService::putScimHealthCache($client->id, $health);
 
         if ($health['needsApplyScim'] ?? false) {
             return $this->result(
@@ -105,6 +107,7 @@ class SuperOpsScimRepairService
             (string) $client->entra_tenant_id,
             (string) $client->entra_superops_app_id,
         );
+        ClientOnboardingService::putScimHealthCache($client->id, $health);
 
         foreach ($repair['warnings'] ?? [] as $warning) {
             $blockers[] = (string) $warning;

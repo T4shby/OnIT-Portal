@@ -117,18 +117,17 @@ class ApplySuperOpsScimJob implements ShouldQueue, ShouldBeUnique, ShouldBeEncry
             'superops_scim_provisioning' => false,
         ]);
 
-        Cache::forget('scim.health.'.$client->id);
+        // Always re-read Graph and store IH/Edit Client cache. Older builds forgot
+        // the key then never put the result back, so Integration Health stayed
+        // on "Not checked" for fully set-up clients.
+        $health = $graph->getSuperOpsScimProvisioningHealth(
+            (string) $client->entra_tenant_id,
+            (string) $client->entra_superops_app_id,
+        );
+        ClientOnboardingService::putScimHealthCache($client->id, $health);
 
-        if ($stepComplete) {
-            $health = $graph->getSuperOpsScimProvisioningHealth(
-                (string) $client->entra_tenant_id,
-                (string) $client->entra_superops_app_id,
-            );
-            if ($health['ok'] ?? false) {
-                $onboarding->markScimExportChecklistComplete($client);
-            } else {
-                $onboarding->clearScimExportChecklistComplete($client);
-            }
+        if ($stepComplete && ($health['ok'] ?? false)) {
+            $onboarding->markScimExportChecklistComplete($client);
         } else {
             $onboarding->clearScimExportChecklistComplete($client);
         }

@@ -92,6 +92,8 @@ class IntegrationHealthScimTest extends TestCase
 
     public function test_staff_admin_overview_skips_live_scim_graph_when_cache_empty(): void
     {
+        \Illuminate\Support\Facades\Bus::fake();
+
         $client = Client::factory()->create([
             'is_active' => true,
             'entra_sync_enabled' => true,
@@ -109,11 +111,17 @@ class IntegrationHealthScimTest extends TestCase
 
         $this->assertSame($client->id, (int) $overview['clients'][0]['client_id']);
         $this->assertSame('ok', $scim['status']);
-        $this->assertSame('Not checked', $scim['status_label']);
+        $this->assertSame('Checking', $scim['status_label']);
+        \Illuminate\Support\Facades\Bus::assertDispatched(
+            \App\Jobs\WarmClientOnboardingChecksJob::class,
+            fn ($job) => $job->clientId === $client->id,
+        );
     }
 
     public function test_default_overview_does_not_call_graph_when_scim_cache_is_empty(): void
     {
+        \Illuminate\Support\Facades\Bus::fake();
+
         Client::factory()->create([
             'is_active' => true,
             'entra_sync_enabled' => true,
@@ -129,7 +137,8 @@ class IntegrationHealthScimTest extends TestCase
         $scim = collect(app(IntegrationHealthService::class)->overview()['clients'][0]['integrations'])
             ->firstWhere('key', 'superops_scim');
 
-        $this->assertSame('Not checked', $scim['status_label']);
+        $this->assertSame('Checking', $scim['status_label']);
+        \Illuminate\Support\Facades\Bus::assertDispatched(\App\Jobs\WarmClientOnboardingChecksJob::class);
     }
 
     public function test_mail_dns_notices_do_not_leak_out_of_scope_client_names(): void

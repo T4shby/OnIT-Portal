@@ -94,6 +94,7 @@ Read these documents before changing application code. **Update Brain for every 
 
 | Date | Change |
 |---|---|
+| 2026-12-15 | IH SuperOps SCIM: stop permanent “Not checked” after Apply - store Graph health, 30m TTL, cold cells queue warm job → **Checking**. - [ClientAdminDashboard.md](ClientAdminDashboard.md) |
 | 2026-12-15 | Admin nav: **Users** renamed **Portal Users**; company user lists keep Portal Users highlighted (not Clients). - [ClientAdminDashboard.md](ClientAdminDashboard.md) |
 | 2026-12-15 | Client home glance polish: Cybersecurity Training (usecure), full-tile Add-on copy, 3-col roomier cards, calendar activity tabs. - [UIOverhaul.md](UIOverhaul.md) |
 | 2026-12-15 | Client home glance: equal-height multi-column services, usecure tile, activity+portals side-by-side; SLA scare still paused. - [UIOverhaul.md](UIOverhaul.md) |

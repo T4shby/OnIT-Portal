@@ -98,6 +98,10 @@ class ApplySuperOpsScimTest extends TestCase
         $this->assertFalse(Cache::has(ApplySuperOpsScimJob::IN_FLIGHT_KEY_PREFIX.$client->id));
         $result = Cache::get(ApplySuperOpsScimJob::LAST_RESULT_KEY_PREFIX.$client->id);
         $this->assertTrue($result['step_complete'] ?? false);
+        $this->assertSame(
+            ['ok' => true],
+            Cache::get(\App\Services\ClientOnboardingService::scimHealthCacheKey($client->id)),
+        );
         Queue::assertPushed(SyncEntraClientJob::class);
     }
 
@@ -125,6 +129,9 @@ class ApplySuperOpsScimTest extends TestCase
                 'details' => [],
                 'warnings' => [],
             ]);
+        $graph->shouldReceive('getSuperOpsScimProvisioningHealth')
+            ->once()
+            ->andReturn(['ok' => false, 'needsApplyScim' => false]);
         $this->app->instance(MicrosoftGraphClient::class, $graph);
 
         (new ApplySuperOpsScimJob(
@@ -168,6 +175,9 @@ class ApplySuperOpsScimTest extends TestCase
                 'details' => [],
                 'warnings' => ['Name attribute mapping not auto-applied after wait'],
             ]);
+        $graph->shouldReceive('getSuperOpsScimProvisioningHealth')
+            ->once()
+            ->andReturn(['ok' => false, 'needsApplyScim' => false]);
         $this->app->instance(MicrosoftGraphClient::class, $graph);
 
         (new ApplySuperOpsScimJob(
