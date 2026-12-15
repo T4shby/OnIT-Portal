@@ -33,13 +33,24 @@ Agents must append here whenever they work on the server - see `.cursor/rules/se
 
 ## Log
 
+### 2026-12-15 ~14:50 UK - Deploy Huntress/M365 hardenings + usecure Phase 1 (`3c29be7`)
+
+| | |
+|---|---|
+| Intent | Ship transient Huntress/Graph soft-fail hardenings after failed_jobs flush; include usecure Phase 1 skeleton (`USECURE_ENABLED` remains off). |
+| Operator | agent |
+| SHA before -> after | `0109587` -> `3c29be7` |
+| Steps | Pushed `3c29be7`. SSH: bare fetch, `git archive main`, chown, composer install --no-dev, migrate (`usecure_company_id`), route/config/view clear, optimize, chown storage/bootstrap/cache, reload `plesk-php84-fpm`. Verified live code markers + `/up` 200. Removed `/tmp/deploy-3c29be7.sh`. |
+| Result | Success. Live `.deployed-commit` = `3c29be7`. `failed_jobs` still 0. Migration applied. |
+| Rollback / watch | Redeploy `0109587`. Watch overnight IH Recent Failures for Huntress 503 / Graph secureScores; usecure stays dark until vault key + `USECURE_ENABLED=true`. |
+
 ### 2026-12-15 ~14:45 UK - Flush failed_jobs backlog (5291 -> 0)
 
 | | |
 |---|---|
 | Intent | Clear historic Integration Health Recent Failures after log review; harden Huntress/M365 soft-fail in code (not yet deployed). |
 | Operator | agent |
-| SHA before -> after | live still `0109587` (flush only; code fixes local until commit/deploy) |
+| SHA before -> after | live was `0109587` at flush; hardenings deployed as `3c29be7` after |
 | Steps | SSH: `php artisan queue:flush` via `/tmp/flush-failed-jobs.php` (deleted after). Counted before/after. Local code: Huntress job release on 502/503/504/timeout + backoff; Graph `secureScores`/SharePoint/MFA connection timeouts soft-miss; ClientProductService treats `status code 503` as degraded. |
 | Result | `failed_jobs` **5291 -> 0**. Queue pending still empty. Hardening tests: Huntress release/backoff, M365 secureScores timeout soft-miss, Huntress 503 amber chip. |
 | Rollback / watch | Cannot un-delete failed_jobs rows. After deploy of hardenings, watch overnight Huntress/Graph; IH Recent Failures should stay empty or only hard failures. |
