@@ -171,6 +171,7 @@ Do **not** use Tailwind `flex` / `lg:flex-row` / `w-full` for the 1c rail+main s
 
 | Date | Note |
 |------|------|
+| 2026-12-15 | Activity titles: strip HTML; rewrite Huntress ITDR email subjects to short “Security incident on {email}”. Tab filter stays vanilla JS (~40 DOM rows - fine). |
 | 2026-12-15 | Glance: full-width main (`max-w-none`); activity feed vanilla JS (server-rendered rows + tab filters); Services dropdown uses Alpine `x-if` + `@click.outside` so it cannot stick open. |
 | 2026-12-15 | Glance polish: 3-column roomier service tiles; usecure titled **Cybersecurity Training**; not-sold Add-on tiles fill the square with pitch copy; activity tabs use calendar Today / This week / This month. |
 | 2026-12-15 | Glance layout: equal-height service tiles, multi-column grid, activity + portals side-by-side; usecure column for all customers (Add-on when not sold). |

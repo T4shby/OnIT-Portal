@@ -43,13 +43,13 @@ class ClientActivityFeedService
                     continue;
                 }
                 $display = trim((string) ($ticket['displayId'] ?? ''));
-                $subject = trim((string) ($ticket['subject'] ?? ''));
+                $subject = $this->plainText((string) ($ticket['subject'] ?? ''));
                 $status = trim((string) ($ticket['status'] ?? ''));
                 $mapped = $this->copy->ticket($status);
                 $ticketId = trim((string) ($ticket['ticketId'] ?? ''));
                 $events[] = [
                     'at' => $when,
-                    'title' => $subject !== '' ? $subject : $mapped['title'],
+                    'title' => $this->clientFacingTicketTitle($subject, $mapped['title']),
                     'detail' => $mapped['title'],
                     'source' => 'support',
                     'badge' => $mapped['badge'],
@@ -72,7 +72,7 @@ class ClientActivityFeedService
                     continue;
                 }
                 $mapped = $this->copy->securityCase($incident->isActive);
-                $subject = trim($incident->subject !== '' ? $incident->subject : 'Security investigation');
+                $subject = $this->plainText($incident->subject !== '' ? $incident->subject : 'Security investigation');
                 $actions = [];
                 foreach (array_slice($incident->remediations, 0, 6) as $remediation) {
                     if (! is_array($remediation)) {
@@ -91,14 +91,14 @@ class ClientActivityFeedService
                 }
                 $events[] = [
                     'at' => $when->toIso8601String(),
-                    'title' => $subject,
+                    'title' => $this->truncate($subject !== '' ? $subject : 'Security investigation', 120),
                     'detail' => $mapped['title'],
                     'source' => 'security',
                     'badge' => $mapped['badge'],
                     'ref' => 'Security',
                     'href' => $this->securityHref($client, $viewer, $incident->id),
                     'detail_url' => null,
-                    'body' => $this->truncate((string) ($incident->summary ?? ''), 400),
+                    'body' => $this->truncate($this->plainText((string) ($incident->summary ?? '')), 400),
                     'actions' => $actions,
                 ];
             }
@@ -118,13 +118,13 @@ class ClientActivityFeedService
                 if (! is_string($when) || $when === '') {
                     $when = ($bu->lastBackupAt?->toIso8601String()) ?? now()->toIso8601String();
                 }
-                $user = trim((string) ($failure['display_name'] ?? $failure['email'] ?? 'Mailbox'));
+                $user = $this->plainText((string) ($failure['display_name'] ?? $failure['email'] ?? 'Mailbox'));
                 $status = trim((string) ($failure['current_backup_status'] ?? ''));
                 $mapped = $this->copy->backup($status);
                 $events[] = [
                     'at' => $when,
                     'title' => $mapped['title'],
-                    'detail' => $this->truncate($user, 120),
+                    'detail' => $this->truncate($user !== '' ? $user : 'Mailbox', 120),
                     'source' => 'backup',
                     'badge' => $mapped['badge'],
                     'ref' => 'Backup',
@@ -191,5 +191,45 @@ class ClientActivityFeedService
         }
 
         return rtrim(mb_substr($value, 0, $max - 1)).'…';
+    }
+
+    /**
+     * Activity list is plain text only - never dump SuperOps/email HTML into the home feed.
+     */
+    private function plainText(string $value): string
+    {
+        $value = html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $value = preg_replace('/\s+/', ' ', trim($value)) ?? '';
+
+        return $value;
+    }
+
+    /**
+     * SuperOps often stores the inbound email subject (Huntress ITDR dumps, long RE: threads).
+     * Prefer a short client-facing headline; keep the human subject when it is already clean.
+     */
+    private function clientFacingTicketTitle(string $subject, string $fallback): string
+    {
+        $subject = $this->plainText($subject);
+        if ($subject === '') {
+            return $fallback;
+        }
+
+        $lower = mb_strtolower($subject);
+        if (str_contains($lower, 'huntress') && (str_contains($lower, 'incident') || str_contains($lower, 'itdr'))) {
+            if (preg_match('/([a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,})/i', $subject, $match) === 1) {
+                return 'Security incident on '.$match[1];
+            }
+
+            return 'Security incident';
+        }
+
+        // Strip noisy reply prefixes then cap length for the list row.
+        $subject = preg_replace('/^(re|fw|fwd)\s*:\s*/i', '', $subject) ?? $subject;
+        while (preg_match('/^(re|fw|fwd)\s*:\s*/i', $subject) === 1) {
+            $subject = preg_replace('/^(re|fw|fwd)\s*:\s*/i', '', $subject) ?? $subject;
+        }
+
+        return $this->truncate($subject, 120);
     }
 }
