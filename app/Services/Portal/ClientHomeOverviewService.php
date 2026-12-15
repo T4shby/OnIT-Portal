@@ -151,7 +151,7 @@ class ClientHomeOverviewService
             'm365' => 'Microsoft 365',
             'huntress' => 'Security',
             'dropsuite' => 'Backup',
-            'usecure' => 'Human risk',
+            'usecure' => 'Cybersecurity Training',
         ];
 
         $columns = [];
@@ -1146,13 +1146,13 @@ class ClientHomeOverviewService
     {
         $base = $this->baseColumn(
             key: 'usecure',
-            title: 'Human risk',
-            plan_label: 'Security awareness',
+            title: 'Cybersecurity Training',
+            plan_label: 'Cybersecurity Training',
             source: 'usecure',
             href: $orgWide && $user->can('view-organisation-wide')
                 ? route('client-admin.dashboard')
                 : route('dashboard'),
-            href_label: $orgWide ? 'Human risk →' : 'Dashboard →',
+            href_label: $orgWide ? 'Training →' : 'Dashboard →',
             client: $client,
             user: $user,
         );
@@ -1162,19 +1162,19 @@ class ClientHomeOverviewService
         }
 
         if (! is_object($summary)) {
-            return $this->markState($base, 'cold', 'We are still gathering human-risk figures. They usually appear within a few minutes.');
+            return $this->markState($base, 'cold', 'We are still gathering Cybersecurity Training figures. They usually appear within a few minutes.');
         }
 
         if (empty($summary->available) || (method_exists($summary, 'hasData') && ! $summary->hasData() && empty($summary->lastRefreshedAt))) {
-            $reason = (string) ($summary->unavailableReason ?? 'Human-risk figures are not available yet.');
+            $reason = (string) ($summary->unavailableReason ?? 'Cybersecurity Training figures are not available yet.');
             if (! empty($summary->refreshInProgress)) {
-                return $this->markState($base, 'loading', 'Loading human-risk figures...');
+                return $this->markState($base, 'loading', 'Loading Cybersecurity Training figures...');
             }
             if (str_contains(strtolower($reason), 'not') || str_contains(strtolower($reason), 'setup')) {
-                return $this->markState($base, 'setup_needed', $reason !== '' ? $reason : 'Human risk is still being connected.');
+                return $this->markState($base, 'setup_needed', $reason !== '' ? $reason : 'Cybersecurity Training is still being connected.');
             }
 
-            return $this->markState($base, 'cold', $reason !== '' ? $reason : 'Human-risk figures are not available yet.');
+            return $this->markState($base, 'cold', $reason !== '' ? $reason : 'Cybersecurity Training figures are not available yet.');
         }
 
         $metrics = [
@@ -1358,19 +1358,19 @@ class ClientHomeOverviewService
         return match ($productKey) {
             'huntress' => [
                 'label' => 'Add-on',
-                'reason' => '24/7 monitoring is an optional extra on your plan. We still help with security through the Service Desk.',
+                'reason' => '24/7 managed detection and response watches your devices around the clock and stops threats before they spread. It is an optional extra on your plan - we still help with security through the Service Desk, and we can add continuous monitoring when you are ready.',
             ],
             'dropsuite' => [
                 'label' => 'Add-on',
-                'reason' => 'Cloud backup is an optional extra on your plan. We can still help with recovery questions through the Service Desk.',
+                'reason' => 'Cloud backup keeps copies of email, OneDrive and SharePoint so a mistake, ransomware or accidental delete does not become a disaster. It is an optional extra on your plan - ask your On IT account manager if you want mailboxes and files protected automatically.',
             ],
             'usecure' => [
                 'label' => 'Add-on',
-                'reason' => 'Human risk training is an optional extra on your plan. We still help with security awareness through the Service Desk.',
+                'reason' => 'Cybersecurity Training teaches your people to spot phishing and unsafe links - the cause of most breaches. Short courses and simulated phish tests build habits that protect the whole business. It is an optional extra on your plan - ask your On IT account manager to switch it on.',
             ],
             'm365', 'm365_insights' => [
                 'label' => 'Not on plan',
-                'reason' => 'Microsoft 365 management is not on this plan. Ask your On IT account manager if you would like it added.',
+                'reason' => 'Microsoft 365 management is not on this plan. Ask your On IT account manager if you would like licence, security and directory oversight added.',
             ],
             'superops' => [
                 'label' => 'Not on plan',

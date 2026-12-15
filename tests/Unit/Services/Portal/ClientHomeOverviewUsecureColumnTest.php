@@ -30,7 +30,7 @@ class ClientHomeOverviewUsecureColumnTest extends TestCase
         $column = $method->invoke(app(ClientHomeOverviewService::class), $client, $admin, null, true);
 
         $this->assertSame('usecure', $column['key']);
-        $this->assertSame('Human risk', $column['title']);
+        $this->assertSame('Cybersecurity Training', $column['title']);
         $this->assertSame('not_sold', $column['state']);
         $this->assertSame('Add-on', $column['status_label']);
     }

@@ -5,7 +5,7 @@
     $products = app(\App\Services\Portal\ClientProductService::class);
     $needsAm = $products->needsAccountManagerHelp($client, 'usecure');
     $mapped = $products->isMapped($client, 'usecure');
-    $title = $tileLabel ?? 'Human risk';
+    $title = $tileLabel ?? 'Cybersecurity Training';
 @endphp
 <div class="org-card org-card-pad">
     <p class="org-label" style="margin:0">{{ $title }}</p>
@@ -36,12 +36,12 @@
             Connected. Training and phishing figures will show here once the summary fields are confirmed.
         </p>
     @elseif($mapped && ! $viewerIsTechnician && ! $needsAm)
-        <p class="org-muted" style="margin:12px 0 0;font-size:13px;line-height:1.45">Human risk figures are not available yet.</p>
+        <p class="org-muted" style="margin:12px 0 0;font-size:13px;line-height:1.45">Cybersecurity Training figures are not available yet.</p>
     @else
         @include('client-admin.feeds._unavailable', [
             'viewerIsTechnician' => $viewerIsTechnician,
             'unavailableReason' => $u->unavailableReason,
-            'pendingLabel' => 'Human risk figures',
+            'pendingLabel' => 'Cybersecurity Training figures',
             'needsAccountManager' => $needsAm || ! $mapped,
         ])
     @endif

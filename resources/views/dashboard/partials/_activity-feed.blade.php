@@ -1,18 +1,14 @@
 @php
     $variant = $variant ?? 'glance';
     $now = \Illuminate\Support\Carbon::now('Europe/London');
-    $weekStart = $now->copy()->startOfWeek(\Illuminate\Support\Carbon::MONDAY)->startOfDay();
-    $weekEnd = $weekStart->copy()->addDays(4)->endOfDay();
     $prepared = [];
     foreach ($items as $index => $item) {
         $ts = null;
-        $weekday = null;
         $atLabel = null;
         try {
             if (filled($item['at'] ?? null)) {
                 $at = \Illuminate\Support\Carbon::parse($item['at'])->timezone('Europe/London');
-                $ts = $at->timestamp;
-                $weekday = $at->dayOfWeekIso;
+                $ts = $at->getTimestamp();
                 $atLabel = $at->format('d M · H:i');
             }
         } catch (\Throwable) {
@@ -30,9 +26,8 @@
         }
         $source = (string) ($item['source'] ?? '');
         $prepared[] = [
-            'key' => $index,
+            'key' => 'a'.$index,
             'ts' => $ts,
-            'weekday' => $weekday,
             'atLabel' => $atLabel,
             'title' => (string) ($item['title'] ?? 'Update'),
             'text' => (string) ($item['text'] ?? ''),
@@ -48,15 +43,28 @@
             'detailUrl' => filled($item['detail_url'] ?? null) ? (string) $item['detail_url'] : null,
             'body' => filled($item['body'] ?? null) ? (string) $item['body'] : null,
             'actions' => $actions,
+            'loading' => false,
+            'error' => false,
+            'loaded' => false,
+            'rows' => [],
         ];
     }
     $config = [
-        'variant' => $variant,
         'items' => $prepared,
         'bounds' => [
-            'today' => [$now->copy()->startOfDay()->timestamp, $now->copy()->endOfDay()->timestamp],
-            'week' => [$weekStart->timestamp, $weekEnd->timestamp],
-            'month' => [$now->copy()->startOfMonth()->startOfDay()->timestamp, $now->copy()->endOfMonth()->endOfDay()->timestamp],
+            // Calendar windows (London), weekends included - tabs must match what people expect.
+            'today' => [
+                $now->copy()->startOfDay()->getTimestamp(),
+                $now->copy()->endOfDay()->getTimestamp(),
+            ],
+            'week' => [
+                $now->copy()->startOfWeek(\Illuminate\Support\Carbon::MONDAY)->startOfDay()->getTimestamp(),
+                $now->copy()->endOfWeek(\Illuminate\Support\Carbon::SUNDAY)->endOfDay()->getTimestamp(),
+            ],
+            'month' => [
+                $now->copy()->startOfMonth()->startOfDay()->getTimestamp(),
+                $now->copy()->endOfMonth()->endOfDay()->getTimestamp(),
+            ],
         ],
     ];
 @endphp
@@ -94,14 +102,121 @@
         .activity-subject, .activity-action { grid-column: 1 / -1; }
     }
 </style>
-<div
-    x-data="onitActivityTimeline({{ \Illuminate\Support\Js::from($config) }})"
->
+{{-- Define before x-data so Alpine can call it when the node is evaluated. --}}
+<script>
+    window.onitActivityTimeline = function (config) {
+        config = config || {};
+        return {
+            range: 'month',
+            pageSize: 5,
+            shown: 5,
+            openKey: null,
+            items: Array.isArray(config.items) ? config.items : [],
+            bounds: config.bounds || {},
+            init() {
+                for (const candidate of ['month', 'week', 'today']) {
+                    this.range = candidate;
+                    if (this.filteredItems().length > 0) {
+                        break;
+                    }
+                }
+                this.shown = this.pageSize;
+            },
+            boundFor(range) {
+                const raw = this.bounds[range];
+                if (! Array.isArray(raw) || raw.length < 2) {
+                    return null;
+                }
+                return [Number(raw[0]), Number(raw[1])];
+            },
+            matches(item) {
+                const ts = item.ts == null || item.ts === '' ? null : Number(item.ts);
+                if (ts == null || Number.isNaN(ts)) {
+                    return true;
+                }
+                const bound = this.boundFor(this.range);
+                if (! bound) {
+                    return true;
+                }
+                return ts >= bound[0] && ts <= bound[1];
+            },
+            filteredItems() {
+                return this.items.filter((item) => this.matches(item));
+            },
+            visibleItems() {
+                return this.filteredItems().slice(0, this.shown);
+            },
+            canShowMore() {
+                const count = this.filteredItems().length;
+                return count > this.shown && this.shown < 40;
+            },
+            summaryText() {
+                const labels = { today: 'today', week: 'this week', month: 'this month' };
+                const count = this.filteredItems().length;
+                if (count === 0) {
+                    return 'Nothing ' + (labels[this.range] || 'in this period') + '.';
+                }
+                const visible = Math.min(this.shown, count);
+                return 'Showing ' + visible + ' of ' + count + ' · ' + (labels[this.range] || '');
+            },
+            setRange(range) {
+                this.range = range;
+                this.shown = this.pageSize;
+                this.openKey = null;
+            },
+            showMore() {
+                const start = this.shown;
+                const count = this.filteredItems().length;
+                this.shown = Math.min(40, this.shown + this.pageSize, count);
+                this.$nextTick(() => {
+                    const row = this.$refs.list && this.$refs.list.querySelector('[data-index="' + start + '"]');
+                    if (row) {
+                        row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                });
+            },
+            toggle(item) {
+                if (this.openKey === item.key) {
+                    this.openKey = null;
+                    return;
+                }
+                this.openKey = item.key;
+                if (! item.detailUrl || item.loaded || item.loading) {
+                    return;
+                }
+                item.loading = true;
+                item.error = false;
+                fetch(item.detailUrl, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
+                })
+                    .then((response) => {
+                        if (! response.ok) {
+                            throw new Error('unavailable');
+                        }
+                        return response.json();
+                    })
+                    .then((data) => {
+                        item.rows = Array.isArray(data.actions) ? data.actions : [];
+                        item.loaded = true;
+                    })
+                    .catch(() => {
+                        item.error = true;
+                        item.loaded = true;
+                    })
+                    .finally(() => {
+                        item.loading = false;
+                    });
+            },
+        };
+    };
+</script>
+<div x-data="onitActivityTimeline(@js($config))">
     <div class="activity-toolbar">
         <div class="activity-filters" role="group" aria-label="When">
             <button type="button" class="activity-chip" :class="{ 'is-on': range === 'today' }" @click="setRange('today')">Today</button>
-            <button type="button" class="activity-chip" :class="{ 'is-on': range === 'week' }" @click="setRange('week')">This working week</button>
-            <button type="button" class="activity-chip" :class="{ 'is-on': range === 'month' }" @click="setRange('month')">This working month</button>
+            <button type="button" class="activity-chip" :class="{ 'is-on': range === 'week' }" @click="setRange('week')">This week</button>
+            <button type="button" class="activity-chip" :class="{ 'is-on': range === 'month' }" @click="setRange('month')">This month</button>
         </div>
         <label class="activity-meta" style="display:inline-flex;align-items:center;gap:8px">
             Show
@@ -112,9 +227,9 @@
             </select>
         </label>
     </div>
-    <p class="activity-meta" style="margin:0 0 8px" x-text="summary"></p>
+    <p class="activity-meta" style="margin:0 0 8px" x-text="summaryText()"></p>
     <div x-ref="list">
-        <template x-for="(item, index) in visible" :key="item.key">
+        <template x-for="(item, index) in visibleItems()" :key="item.key">
             <div class="activity-row" :data-index="index" @click="toggle(item)">
                 <div class="activity-meta" x-text="item.atLabel || item.source"></div>
                 <div style="min-width:0">
@@ -153,116 +268,6 @@
             </div>
         </template>
     </div>
-    <p class="activity-meta" style="margin:12px 0 0" x-show="filteredCount === 0" x-cloak>Nothing in this period. Try a wider range.</p>
-    <button type="button" class="activity-chip" style="margin-top:10px" x-show="canShowMore" x-cloak @click="showMore()">Show more</button>
+    <p class="activity-meta" style="margin:12px 0 0" x-show="filteredItems().length === 0" x-cloak>Nothing in this period. Try a wider range.</p>
+    <button type="button" class="activity-chip" style="margin-top:10px" x-show="canShowMore()" x-cloak @click="showMore()">Show more</button>
 </div>
-<script>
-    function onitActivityTimeline(config) {
-        return {
-            // Prefer the widest useful window so sparse weeks do not look "broken".
-            range: 'month',
-            pageSize: 5,
-            shown: 5,
-            openKey: null,
-            items: config.items || [],
-            bounds: config.bounds || {},
-            init() {
-                // If month is empty but a tighter range has rows, still prefer month
-                // when it has data; otherwise step down so Today/Week are not blank
-                // when Month has work (and vice versa for empty Today clicks).
-                for (const candidate of ['month', 'week', 'today']) {
-                    this.range = candidate;
-                    if (this.filteredCount > 0) {
-                        break;
-                    }
-                }
-                this.shown = this.pageSize;
-            },
-            get filtered() {
-                return this.items.filter((item) => this.matches(item));
-            },
-            get visible() {
-                return this.filtered.slice(0, this.shown);
-            },
-            get filteredCount() {
-                return this.filtered.length;
-            },
-            get canShowMore() {
-                return this.filteredCount > this.shown && this.shown < 40;
-            },
-            get summary() {
-                const labels = { today: 'today', week: 'this working week', month: 'this working month' };
-                const count = this.filteredCount;
-                if (count === 0) {
-                    return 'Nothing ' + (labels[this.range] || 'in this period') + '.';
-                }
-                const visible = Math.min(this.shown, count);
-                return 'Showing ' + visible + ' of ' + count + ' · ' + (labels[this.range] || '');
-            },
-            matches(item) {
-                if (!item.ts) {
-                    return true;
-                }
-                const bound = this.bounds[this.range];
-                if (!bound) {
-                    return true;
-                }
-                if (item.ts < bound[0] || item.ts > bound[1]) {
-                    return false;
-                }
-                if (this.range !== 'today' && item.weekday > 5) {
-                    return false;
-                }
-                return true;
-            },
-            setRange(range) {
-                this.range = range;
-                this.shown = this.pageSize;
-                this.openKey = null;
-            },
-            showMore() {
-                const start = this.shown;
-                this.shown = Math.min(40, this.shown + this.pageSize, this.filteredCount);
-                this.$nextTick(() => {
-                    const row = this.$refs.list.querySelector('[data-index="' + start + '"]');
-                    if (row) {
-                        row.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }
-                });
-            },
-            toggle(item) {
-                if (this.openKey === item.key) {
-                    this.openKey = null;
-                    return;
-                }
-                this.openKey = item.key;
-                if (!item.detailUrl || item.loaded || item.loading) {
-                    return;
-                }
-                item.loading = true;
-                item.error = false;
-                fetch(item.detailUrl, {
-                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                    credentials: 'same-origin'
-                })
-                    .then((response) => {
-                        if (!response.ok) {
-                            throw new Error('unavailable');
-                        }
-                        return response.json();
-                    })
-                    .then((data) => {
-                        item.rows = Array.isArray(data.actions) ? data.actions : [];
-                        item.loaded = true;
-                    })
-                    .catch(() => {
-                        item.error = true;
-                        item.loaded = true;
-                    })
-                    .finally(() => {
-                        item.loading = false;
-                    });
-            },
-        };
-    }
-</script>

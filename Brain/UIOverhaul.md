@@ -33,7 +33,7 @@ Pill label is **Healthy / Issues / Critical**. Each column also exposes **`statu
 
 **SuperOps deliberately ignores device online/offline.** Many customers have kit that is offline by design (field engineers, plant, night power-off). Traffic lights here are about **ticket backlog** (and SLA only when re-enabled), not RMM presence. Device counts can still appear as informatics on the card.
 
-**2026-12-15:** `ClientHomeOverviewService::SHOW_SLA_TARGETS = false` - no “95% target” / “agreed time” scare copy and no “Resolved on time” hero tile until contract SLAs exist. Activity feed stays on; default range is **this working month** (auto-picks the first non-empty of month → week → today).
+**2026-12-15:** `ClientHomeOverviewService::SHOW_SLA_TARGETS = false` - no “95% target” / “agreed time” scare copy and no “Resolved on time” hero tile until contract SLAs exist. Activity feed stays on; default range is **this month** (calendar London, weekends included; auto-picks the first non-empty of month → week → today).
 
 ### Product not live
 
@@ -83,7 +83,7 @@ Glance and Reports share `ClientActivityFeedService` + `ClientActivityCopy`.
 
 **Layout:** one full-width row per ticket or case (time, subject, action, badge). On a narrow screen the subject and action stack. Click the row to open that action underneath it. The services strip on the home page stays inside the same column as the cards above it.
 
-**Range:** Today, This working week (Monday-Friday, London), This working month (weekdays in the current month). **Default is this working month** (was week); on load Alpine picks the first non-empty of month → week → today so a quiet Today/Week does not look broken. Starts at 5 rows. The Show control can raise that to 10 or 25. **Show more** reveals the next page, up to 40 rows, and scrolls to them. Support and Devices ticket activity also has a 90-day range. The ticket page is a timeline of public replies, with the author name and a note when files stay in SuperOps.
+**Range:** Today, This week (Mon-Sun calendar week, London), This month (full calendar month). **Default is this month**; on load Alpine picks the first non-empty of month → week → today so a quiet Today/Week does not look broken. Starts at 5 rows. The Show control can raise that to 10 or 25. **Show more** reveals the next page, up to 40 rows, and scrolls to them. Support and Devices ticket activity also has a 90-day range. The ticket page is a timeline of public replies, with the author name and a note when files stay in SuperOps.
 
 **Detail:** support loads the public replies (`GET /support/{ticketId}/actions`). A security case shows its summary and each fix. Internal notes are not loaded.
 
@@ -171,8 +171,9 @@ Do **not** use Tailwind `flex` / `lg:flex-row` / `w-full` for the 1c rail+main s
 
 | Date | Note |
 |------|------|
-| 2026-12-15 | Glance layout: equal-height service tiles, auto-fit multi-column grid, activity + portals side-by-side on wide screens; **Human risk (usecure)** column for all customers (Add-on when not sold). |
-| 2026-12-15 | Pause client-facing SLA targets only (`SHOW_SLA_TARGETS = false`). Activity feed stays; default range = working month with auto non-empty pick. |
+| 2026-12-15 | Glance polish: 3-column roomier service tiles; usecure titled **Cybersecurity Training**; not-sold Add-on tiles fill the square with pitch copy; activity tabs use calendar Today / This week / This month (Alpine window function, no weekday filter). |
+| 2026-12-15 | Glance layout: equal-height service tiles, multi-column grid, activity + portals side-by-side; usecure column for all customers (Add-on when not sold). |
+| 2026-12-15 | Pause client-facing SLA targets only (`SHOW_SLA_TARGETS = false`). Activity feed stays; default range = this month with auto non-empty pick. |
 | 2026-11-03 | Glance tickets closed + SLA use calendar MTD (not rolling 30d). Last-month compare uses previous calendar month from the live SuperOps feed when present. |
 | 2026-10-16 | Last month on the client home and Reports is a real period. It shows the stored end-of-month figures. The control stays hidden until that row exists. |
 | 2026-10-09 | Activity copy: Waiting on third party is someone outside the ticket. Still Issue (and a later Still Issue chase) is waiting on you. |

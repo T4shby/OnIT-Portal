@@ -53,11 +53,11 @@ class GlanceDashboardActivityTest extends TestCase
             ->assertSee('What we have done for you')
             ->assertSee('Broken date ticket')
             ->assertSee('Good date ticket')
-            ->assertSee('This working week')
-            ->assertSee('This working month')
+            ->assertSee('This week')
+            ->assertSee('This month')
             ->assertSee('We isolated a device')
             ->assertSee('Completed')
-            ->assertSee("range: 'month'", false);
+            ->assertSee('onitActivityTimeline', false);
     }
 
     public function test_client_home_hides_sla_target_scare_copy_while_paused(): void

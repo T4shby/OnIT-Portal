@@ -94,8 +94,9 @@ Read these documents before changing application code. **Update Brain for every 
 
 | Date | Change |
 |---|---|
-| 2026-12-15 | Client home glance: equal-height multi-column services, usecure Human risk tile, activity+portals side-by-side; SLA scare still paused. - [UIOverhaul.md](UIOverhaul.md) |
-| 2026-12-15 | Client home: pause SLA under-95% scare copy only (`SHOW_SLA_TARGETS`); activity feed stays, defaults to working month. - [UIOverhaul.md](UIOverhaul.md) |
+| 2026-12-15 | Client home glance polish: Cybersecurity Training (usecure), full-tile Add-on copy, 3-col roomier cards, calendar activity tabs. - [UIOverhaul.md](UIOverhaul.md) |
+| 2026-12-15 | Client home glance: equal-height multi-column services, usecure tile, activity+portals side-by-side; SLA scare still paused. - [UIOverhaul.md](UIOverhaul.md) |
+| 2026-12-15 | Client home: pause SLA under-95% scare copy only (`SHOW_SLA_TARGETS`); activity feed stays, defaults to this month. - [UIOverhaul.md](UIOverhaul.md) |
 | 2026-12-15 | Cleared production `failed_jobs` (5291→0). Huntress refresh releases on 502/503/504/timeout; Graph `secureScores`/SharePoint/MFA connection timeouts soft-miss; `status code 503` paints amber. - [ServerOpsLog.md](ServerOpsLog.md), [ClientAdminDashboard.md](ClientAdminDashboard.md) |
 | 2026-12-15 | Production log review: `failed_jobs` backlog (~5.3k) is mostly historic Dropsuite 404 + 12 Dec Huntress 503s; today queue healthy with SuperOps per-asset ISE noise and occasional M365 `secureScores` timeouts. - [ServerOpsLog.md](ServerOpsLog.md) |
 | 2026-12-10 | usecure Phase 1 skeleton: optional sold product (`KEY_USECURE`), `usecure_company_id`, feed/job/IH/admin/client UI, probe command, tests. Leave `USECURE_ENABLED=false` until vault key + pilot. - [UsecureIntegration.md](UsecureIntegration.md) |

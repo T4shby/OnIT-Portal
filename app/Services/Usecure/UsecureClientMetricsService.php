@@ -59,7 +59,7 @@ class UsecureClientMetricsService
         ?User $viewer = null,
     ): UsecureClientSummary {
         if ($viewer !== null && ! $this->visibility->canViewOrganisationWide($viewer, $client)) {
-            return $this->unavailableSummary('Human risk figures are available to Client Admins.');
+            return $this->unavailableSummary('Cybersecurity Training figures are available to Client Admins.');
         }
 
         if (! app(\App\Services\Portal\ClientProductService::class)->isEntitled($client, 'usecure')) {

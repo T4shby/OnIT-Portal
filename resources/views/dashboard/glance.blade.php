@@ -158,9 +158,9 @@
         .glance-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (min-width: 1100px) {
-        /* Five services (incl. usecure): fill the width instead of stacking one tall column. */
-        .glance-columns { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-        .glance-lower { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+        /* Roomier tiles: 3 across, wrap the rest - avoids five squashed columns. */
+        .glance-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .glance-lower { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
         .glance-hero-grid {
             display: grid !important;
             grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 0.9fr);
@@ -168,24 +168,50 @@
             align-items: start;
         }
     }
+    @media (min-width: 1400px) {
+        .glance-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
     .glance-card-service {
         display: flex;
         flex-direction: column;
-        gap: 0.85rem;
-        padding: 1.2rem 1.25rem;
+        gap: 0.9rem;
+        padding: 1.35rem 1.4rem;
         box-sizing: border-box;
         height: 100%;
-        min-height: 17.5rem;
+        min-height: 16rem;
+    }
+    .glance-card-service.is-addon {
+        min-height: 16rem;
+    }
+    .glance-addon-body {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+        margin-top: 0.25rem;
+    }
+    .glance-addon-label {
+        margin: 0;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: rgba(255,255,255,.55);
+    }
+    .glance-addon-copy {
+        margin: 0;
+        flex: 1 1 auto;
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: rgba(255,255,255,.88);
     }
     .glance-status {
-        min-height: 4.75rem;
-        max-height: 4.75rem;
-        overflow: hidden;
+        min-height: 0;
     }
     .glance-status-copy {
         display: -webkit-box;
         -webkit-box-orient: vertical;
-        -webkit-line-clamp: 3;
+        -webkit-line-clamp: 4;
         overflow: hidden;
     }
     .glance-metrics { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; }

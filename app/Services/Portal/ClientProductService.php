@@ -114,7 +114,7 @@ class ClientProductService
             ],
             self::KEY_USECURE => [
                 'kind' => self::KIND_SERVICE,
-                'label' => 'Human risk (usecure)',
+                'label' => 'Cybersecurity Training (usecure)',
                 'list_label' => 'usecure',
                 'short' => 'U',
                 'mapping_hint' => 'Company id from the On IT uService company list for this client.',
